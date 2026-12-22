@@ -29,3 +29,4 @@ docs/
 |---------|------------|------|----------------|
 | `auth`  | Scaffolded | [auth/spec.md](./auth/spec.md) | `modules/auth` |
 | `user`  | Scaffolded | [user/spec.md](./user/spec.md) | `modules/user` |
+| `product` | In Progress | [product/spec.md](./product/spec.md) | `modules/product` |
