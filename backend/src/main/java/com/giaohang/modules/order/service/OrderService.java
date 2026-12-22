@@ -1,0 +1,125 @@
+package com.giaohang.modules.order.service;
+
+import com.giaohang.common.dto.PageResponse;
+import com.giaohang.common.exception.AppException;
+import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.modules.cart.entity.Cart;
+import com.giaohang.modules.cart.entity.CartItem;
+import com.giaohang.modules.cart.repository.CartRepository;
+import com.giaohang.modules.order.dto.request.CheckoutRequest;
+import com.giaohang.modules.order.dto.response.OrderResponse;
+import com.giaohang.modules.order.entity.Order;
+import com.giaohang.modules.order.entity.OrderItem;
+import com.giaohang.modules.order.entity.OrderStatus;
+import com.giaohang.modules.order.repository.OrderRepository;
+import com.giaohang.modules.product.entity.Product;
+import com.giaohang.modules.product.service.ProductService;
+import com.giaohang.modules.user.entity.User;
+import com.giaohang.modules.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+
+    private static final DateTimeFormatter ORDER_DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
+
+    private final OrderRepository orderRepository;
+    private final CartRepository cartRepository;
+    private final ProductService productService;
+    private final UserRepository userRepository;
+
+    @Transactional
+    public OrderResponse checkout(String userEmail, CheckoutRequest request) {
+        User user = findUserByEmail(userEmail);
+        Cart cart = cartRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.CART_EMPTY));
+
+        if (cart.getItems().isEmpty()) {
+            throw new AppException(ErrorCode.CART_EMPTY);
+        }
+
+        Order order = Order.builder()
+                .orderCode(generateOrderCode())
+                .user(user)
+                .status(OrderStatus.PENDING)
+                .subtotalAmount(BigDecimal.ZERO)
+                .shippingFee(BigDecimal.ZERO)
+                .totalAmount(BigDecimal.ZERO)
+                .recipientName(request.recipientName().trim())
+                .recipientPhone(request.recipientPhone().trim())
+                .shippingAddress(request.shippingAddress().trim())
+                .note(request.note() != null ? request.note().trim() : null)
+                .build();
+
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (CartItem cartItem : cart.getItems()) {
+            Product product = cartItem.getProduct();
+            if (!product.isActive()) {
+                throw new AppException(ErrorCode.PRODUCT_INACTIVE,
+                        "Sản phẩm " + product.getSku() + " hiện không còn mở bán");
+            }
+
+            productService.decreaseStock(product, cartItem.getQuantity());
+
+            BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity()));
+            OrderItem orderItem = OrderItem.builder()
+                    .product(product)
+                    .productName(product.getName())
+                    .productSku(product.getSku())
+                    .unitPrice(product.getPrice())
+                    .quantity(cartItem.getQuantity())
+                    .lineTotal(lineTotal)
+                    .build();
+            order.addItem(orderItem);
+            subtotal = subtotal.add(lineTotal);
+        }
+
+        order.setSubtotalAmount(subtotal);
+        order.setTotalAmount(subtotal.add(order.getShippingFee()));
+
+        Order savedOrder = orderRepository.save(order);
+
+        cart.getItems().clear();
+        cartRepository.save(cart);
+
+        return OrderResponse.from(savedOrder);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getMyOrders(String userEmail, Pageable pageable) {
+        User user = findUserByEmail(userEmail);
+        Page<OrderResponse> page = orderRepository
+                .findByUserIdOrderByCreatedAtDesc(user.getId(), pageable)
+                .map(OrderResponse::from);
+        return PageResponse.from(page);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getMyOrderById(String userEmail, UUID orderId) {
+        User user = findUserByEmail(userEmail);
+        Order order = orderRepository.findByIdAndUserId(orderId, user.getId())
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        return OrderResponse.from(order);
+    }
+
+    private User findUserByEmail(String email) {
+        return userRepository.findByEmail(email.toLowerCase())
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy người dùng"));
+    }
+
+    private String generateOrderCode() {
+        String datePart = LocalDate.now().format(ORDER_DATE_FORMAT);
+        String randomPart = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+        return "ORD-" + datePart + "-" + randomPart;
+    }
+}

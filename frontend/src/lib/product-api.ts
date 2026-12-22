@@ -1,0 +1,119 @@
+import type {
+  AdjustStockRequest,
+  ApiResponse,
+  CategoryRequest,
+  CategoryResponse,
+  PageResponse,
+  ProductQueryParams,
+  ProductRequest,
+  ProductResponse,
+} from "@/types/api";
+import { apiFetch } from "./api";
+
+export function fetchCategories(
+  includeInactive = false,
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse[]>> {
+  const query = includeInactive ? "?includeInactive=true" : "";
+  return apiFetch<CategoryResponse[]>(`/categories${query}`, { accessToken });
+}
+
+export function fetchCategoryById(id: string): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>(`/categories/${id}`);
+}
+
+export function createCategory(
+  payload: CategoryRequest,
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>("/categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function updateCategory(
+  id: string,
+  payload: CategoryRequest,
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>(`/categories/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function deleteCategory(id: string, accessToken?: string): Promise<ApiResponse<void>> {
+  return apiFetch<void>(`/categories/${id}`, {
+    method: "DELETE",
+    accessToken,
+  });
+}
+
+export function fetchProducts(
+  params: ProductQueryParams = {},
+  accessToken?: string
+): Promise<ApiResponse<PageResponse<ProductResponse>>> {
+  const searchParams = new URLSearchParams();
+  if (params.keyword?.trim()) searchParams.set("keyword", params.keyword.trim());
+  if (params.categoryId) searchParams.set("categoryId", params.categoryId);
+  if (typeof params.minPrice === "number") searchParams.set("minPrice", String(params.minPrice));
+  if (typeof params.maxPrice === "number") searchParams.set("maxPrice", String(params.maxPrice));
+  if (typeof params.active === "boolean") searchParams.set("active", String(params.active));
+  if (typeof params.page === "number") searchParams.set("page", String(params.page));
+  if (typeof params.size === "number") searchParams.set("size", String(params.size));
+  if (params.sort) searchParams.set("sort", params.sort);
+
+  const query = searchParams.toString();
+  return apiFetch<PageResponse<ProductResponse>>(`/products${query ? `?${query}` : ""}`, {
+    accessToken,
+  });
+}
+
+export function fetchProductById(id: string): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}`);
+}
+
+export function createProduct(
+  payload: ProductRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>("/products", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function updateProduct(
+  id: string,
+  payload: ProductRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function adjustProductStock(
+  id: string,
+  payload: AdjustStockRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}/stock`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function deleteProduct(id: string, accessToken?: string): Promise<ApiResponse<void>> {
+  return apiFetch<void>(`/products/${id}`, {
+    method: "DELETE",
+    accessToken,
+  });
+}
