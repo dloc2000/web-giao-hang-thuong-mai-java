@@ -45,10 +45,6 @@ app:
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
-  mail:
-    enabled: ${MAIL_ENABLED:false}
-    from: ${MAIL_FROM:no-reply@giaohang.vn}
-    admin-email: ${MAIL_ADMIN_EMAIL:admin@giaohang.vn}
   ghtk:
     base-url: ${GHTK_BASE_URL:https://services.giaohangtietkiem.vn}
     token: ${GHTK_API_TOKEN:}
@@ -71,4 +67,5 @@ app:
   notification:
     mail-enabled: ${MAIL_ENABLED:false}
     mail-from: ${MAIL_FROM:no-reply@giaohang.vn}
+    admin-email: ${MAIL_ADMIN_EMAIL:admin@giaohang.vn}
     frontend-url: ${FRONTEND_URL:http://localhost:3000}
