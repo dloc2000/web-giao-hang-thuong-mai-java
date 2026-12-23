@@ -6,6 +6,7 @@ import com.giaohang.common.exception.ErrorCode;
 import com.giaohang.modules.cart.entity.Cart;
 import com.giaohang.modules.cart.entity.CartItem;
 import com.giaohang.modules.cart.repository.CartRepository;
+import com.giaohang.modules.notification.event.OrderCreatedEvent;
 import com.giaohang.modules.order.dto.request.CheckoutRequest;
 import com.giaohang.modules.order.dto.response.OrderResponse;
 import com.giaohang.modules.order.entity.Order;
@@ -17,6 +18,7 @@ import com.giaohang.modules.product.service.ProductService;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class OrderService {
     private final CartRepository cartRepository;
     private final ProductService productService;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public OrderResponse checkout(String userEmail, CheckoutRequest request) {
@@ -91,6 +94,15 @@ public class OrderService {
 
         cart.getItems().clear();
         cartRepository.save(cart);
+
+        eventPublisher.publishEvent(new OrderCreatedEvent(
+                savedOrder.getId(),
+                savedOrder.getOrderCode(),
+                user.getEmail(),
+                savedOrder.getRecipientName(),
+                savedOrder.getShippingAddress(),
+                savedOrder.getTotalAmount()
+        ));
 
         return OrderResponse.from(savedOrder);
     }
