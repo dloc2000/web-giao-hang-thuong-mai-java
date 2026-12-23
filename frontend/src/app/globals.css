@@ -42,8 +42,8 @@
   --color-info-border: #a8cfcc;
 
   /* Typography */
-  --font-sans: var(--font-roboto), "Roboto", system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-roboto), "Roboto", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* Sharp Geometric Radii (2px - 4px) */
   --radius-xs: 2px;
