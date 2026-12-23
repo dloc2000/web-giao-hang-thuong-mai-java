@@ -6,10 +6,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record NotificationProperties(
         boolean mailEnabled,
         String mailFrom,
+        String adminEmail,
         String frontendUrl
 ) {
     public String resolvedMailFrom() {
         return (mailFrom != null && !mailFrom.isBlank()) ? mailFrom.trim() : "no-reply@giaohang.vn";
+    }
+
+    public String resolvedAdminEmail() {
+        return (adminEmail != null && !adminEmail.isBlank()) ? adminEmail.trim() : "admin@giaohang.vn";
     }
 
     public String resolvedFrontendUrl() {

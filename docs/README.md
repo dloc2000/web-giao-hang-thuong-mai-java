@@ -36,4 +36,3 @@ docs/
 | `payment` | Implemented | [payment/spec.md](./payment/spec.md) | `modules/payment` |
 | `notification` | Implemented | [notification/spec.md](./notification/spec.md) | `modules/notification` |
 | `support` | Implemented | [support/spec.md](./support/spec.md) | `modules/support` |
-| `notification` | Implemented | [notification/spec.md](./notification/spec.md) | `modules/notification` |

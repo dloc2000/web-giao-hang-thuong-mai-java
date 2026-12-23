@@ -1,5 +1,6 @@
 package com.giaohang.modules.otp.service;
 
+import com.giaohang.modules.notification.service.EmailNotificationService;
 import com.giaohang.modules.otp.entity.Otp;
 import com.giaohang.modules.otp.repository.OtpRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,7 @@ public class OtpService {
     private static final int MAX_ATTEMPTS = 5;
 
     private final OtpRepository otpRepository;
-    private final EmailService emailService;
+    private final EmailNotificationService emailNotificationService;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
@@ -47,7 +48,7 @@ public class OtpService {
         otpRepository.save(otp);
 
         // Send only after the new OTP record has been persisted in this transaction.
-        emailService.sendOtp(normalizedEmail, code);
+        emailNotificationService.sendOtpEmail(normalizedEmail, code);
     }
 
     @Transactional
