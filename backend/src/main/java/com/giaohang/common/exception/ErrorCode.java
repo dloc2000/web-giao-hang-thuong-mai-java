@@ -30,7 +30,11 @@ public enum ErrorCode {
     INSUFFICIENT_STOCK("INSUFFICIENT_STOCK", "Số lượng vượt quá tồn kho hiện có", HttpStatus.CONFLICT),
     STOCK_CONFLICT("STOCK_CONFLICT", "Tồn kho vừa thay đổi bởi giao dịch khác, vui lòng thử lại", HttpStatus.CONFLICT),
 
-    ORDER_NOT_FOUND("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng", HttpStatus.NOT_FOUND);
+    ORDER_NOT_FOUND("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng", HttpStatus.NOT_FOUND),
+
+    CONVERSATION_NOT_FOUND("CONVERSATION_NOT_FOUND", "Không tìm thấy cuộc hội thoại", HttpStatus.NOT_FOUND),
+    CONVERSATION_CLOSED("CONVERSATION_CLOSED", "Cuộc hội thoại đã đóng", HttpStatus.BAD_REQUEST),
+    TICKET_NOT_FOUND("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ", HttpStatus.NOT_FOUND);
 
     private final String code;
     private final String message;

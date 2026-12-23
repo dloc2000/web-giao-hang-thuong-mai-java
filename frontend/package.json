@@ -10,10 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@stomp/stompjs": "^7.5.0",
+    "lucide-react": "^0.544.0",
     "next": "15.5.12",
     "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "lucide-react": "^0.544.0"
+    "react-dom": "19.1.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
