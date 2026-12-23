@@ -3,6 +3,7 @@ package com.giaohang.modules.order.controller;
 import com.giaohang.common.dto.ApiResponse;
 import com.giaohang.common.dto.PageResponse;
 import com.giaohang.modules.order.dto.request.CheckoutRequest;
+import com.giaohang.modules.order.dto.request.UpdateOrderStatusRequest;
 import com.giaohang.modules.order.dto.response.OrderResponse;
 import com.giaohang.modules.order.service.OrderService;
 import jakarta.validation.Valid;
@@ -11,8 +12,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,5 +55,17 @@ public class OrderController {
             @PathVariable UUID orderId
     ) {
         return ApiResponse.ok(orderService.getMyOrderById(authentication.getName(), orderId));
+    }
+
+    @PatchMapping("/{orderId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SHIPPER')")
+    public ApiResponse<OrderResponse> updateOrderStatus(
+            @PathVariable UUID orderId,
+            @Valid @RequestBody UpdateOrderStatusRequest request
+    ) {
+        return ApiResponse.ok(
+                "Cập nhật trạng thái đơn hàng thành công",
+                orderService.updateOrderStatus(orderId, request.status())
+        );
     }
 }

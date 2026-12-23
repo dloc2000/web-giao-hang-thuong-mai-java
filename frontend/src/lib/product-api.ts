@@ -3,10 +3,12 @@ import type {
   ApiResponse,
   CategoryRequest,
   CategoryResponse,
+  InventoryMovementResponse,
   PageResponse,
   ProductQueryParams,
   ProductRequest,
   ProductResponse,
+  ProductSummaryResponse,
 } from "@/types/api";
 import { apiFetch } from "./api";
 
@@ -116,4 +118,30 @@ export function deleteProduct(id: string, accessToken?: string): Promise<ApiResp
     method: "DELETE",
     accessToken,
   });
+}
+
+export function fetchProductSummary(): Promise<ApiResponse<ProductSummaryResponse>> {
+  return apiFetch<ProductSummaryResponse>("/products/summary");
+}
+
+export function adjustVariantStock(
+  variantId: string,
+  payload: AdjustStockRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/variants/${variantId}/stock`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function fetchInventoryMovements(
+  productId: string,
+  accessToken?: string
+): Promise<ApiResponse<PageResponse<InventoryMovementResponse>>> {
+  return apiFetch<PageResponse<InventoryMovementResponse>>(
+    `/products/${productId}/inventory-movements?page=0&size=20`,
+    { accessToken }
+  );
 }

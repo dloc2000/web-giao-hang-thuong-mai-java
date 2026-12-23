@@ -14,6 +14,7 @@ import {
   Truck,
   User,
 } from "lucide-react";
+import { NotificationBell } from "@/components/notification/NotificationBell";
 import { Alert, Badge, Button, Input, Modal, useToast } from "@/components/ui";
 import {
   clearAuthSession,
@@ -146,6 +147,8 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {user && <NotificationBell />}
+
             <Link
               href="/cart"
               aria-label="Giỏ hàng"

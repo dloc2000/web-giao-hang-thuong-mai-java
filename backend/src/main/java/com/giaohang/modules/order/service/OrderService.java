@@ -6,19 +6,23 @@ import com.giaohang.common.exception.ErrorCode;
 import com.giaohang.modules.cart.entity.Cart;
 import com.giaohang.modules.cart.entity.CartItem;
 import com.giaohang.modules.cart.repository.CartRepository;
-import com.giaohang.modules.notification.event.OrderCreatedEvent;
+import com.giaohang.modules.notification.service.NotificationService;
 import com.giaohang.modules.order.dto.request.CheckoutRequest;
 import com.giaohang.modules.order.dto.response.OrderResponse;
 import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.entity.OrderItem;
 import com.giaohang.modules.order.entity.OrderStatus;
 import com.giaohang.modules.order.repository.OrderRepository;
+import com.giaohang.modules.payment.entity.PaymentMethod;
+import com.giaohang.modules.payment.entity.PaymentStatus;
 import com.giaohang.modules.product.entity.Product;
 import com.giaohang.modules.product.service.ProductService;
+import com.giaohang.modules.shipping.dto.request.ShippingFeeRequest;
+import com.giaohang.modules.shipping.dto.response.ShippingFeeResponse;
+import com.giaohang.modules.shipping.service.GhtkShippingService;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,12 +38,14 @@ import java.util.UUID;
 public class OrderService {
 
     private static final DateTimeFormatter ORDER_DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final int ITEM_FALLBACK_WEIGHT_GRAMS = 200;
 
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final ProductService productService;
     private final UserRepository userRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final GhtkShippingService ghtkShippingService;
+    private final NotificationService notificationService;
 
     @Transactional
     public OrderResponse checkout(String userEmail, CheckoutRequest request) {
@@ -51,10 +57,14 @@ public class OrderService {
             throw new AppException(ErrorCode.CART_EMPTY);
         }
 
+        PaymentMethod paymentMethod = request.paymentMethod() != null ? request.paymentMethod() : PaymentMethod.COD;
+
         Order order = Order.builder()
                 .orderCode(generateOrderCode())
                 .user(user)
                 .status(OrderStatus.PENDING)
+                .paymentMethod(paymentMethod)
+                .paymentStatus(paymentMethod == PaymentMethod.PAYOS ? PaymentStatus.PENDING : PaymentStatus.UNPAID)
                 .subtotalAmount(BigDecimal.ZERO)
                 .shippingFee(BigDecimal.ZERO)
                 .totalAmount(BigDecimal.ZERO)
@@ -65,6 +75,7 @@ public class OrderService {
                 .build();
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        int totalWeightGrams = 0;
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
             if (!product.isActive()) {
@@ -85,26 +96,65 @@ public class OrderService {
                     .build();
             order.addItem(orderItem);
             subtotal = subtotal.add(lineTotal);
+
+            int itemWeight = (product.getWeightGrams() != null && product.getWeightGrams() > 0)
+                    ? product.getWeightGrams()
+                    : ITEM_FALLBACK_WEIGHT_GRAMS;
+            totalWeightGrams += itemWeight * cartItem.getQuantity();
+        }
+
+        BigDecimal shippingFee = BigDecimal.ZERO;
+        if (ghtkShippingService != null
+                && request.province() != null && !request.province().isBlank()
+                && request.district() != null && !request.district().isBlank()) {
+            ShippingFeeResponse feeQuote = ghtkShippingService.calculateFee(new ShippingFeeRequest(
+                    request.province().trim(),
+                    request.district().trim(),
+                    request.ward(),
+                    request.shippingAddress().trim(),
+                    Math.max(ITEM_FALLBACK_WEIGHT_GRAMS, totalWeightGrams),
+                    subtotal,
+                    request.transport(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+            ));
+            shippingFee = feeQuote.totalFee();
         }
 
         order.setSubtotalAmount(subtotal);
-        order.setTotalAmount(subtotal.add(order.getShippingFee()));
+        order.setShippingFee(shippingFee);
+        order.setTotalAmount(subtotal.add(shippingFee));
 
         Order savedOrder = orderRepository.save(order);
 
         cart.getItems().clear();
         cartRepository.save(cart);
 
-        eventPublisher.publishEvent(new OrderCreatedEvent(
-                savedOrder.getId(),
-                savedOrder.getOrderCode(),
-                user.getEmail(),
-                savedOrder.getRecipientName(),
-                savedOrder.getShippingAddress(),
-                savedOrder.getTotalAmount()
-        ));
+        if (notificationService != null) {
+            notificationService.notifyOrderCreated(savedOrder);
+        }
 
         return OrderResponse.from(savedOrder);
+    }
+
+    @Transactional
+    public OrderResponse updateOrderStatus(UUID orderId, OrderStatus nextStatus) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        OrderStatus oldStatus = order.getStatus();
+        if (oldStatus == nextStatus) {
+            return OrderResponse.from(order);
+        }
+        order.setStatus(nextStatus);
+        Order saved = orderRepository.save(order);
+        if (notificationService != null) {
+            notificationService.notifyOrderStatusChanged(saved, oldStatus, nextStatus);
+        }
+        return OrderResponse.from(saved);
     }
 
     @Transactional(readOnly = true)

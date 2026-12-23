@@ -4,7 +4,9 @@ import com.giaohang.common.dto.ApiResponse;
 import com.giaohang.common.dto.PageResponse;
 import com.giaohang.modules.product.dto.request.AdjustStockRequest;
 import com.giaohang.modules.product.dto.request.ProductRequest;
+import com.giaohang.modules.product.dto.response.InventoryMovementResponse;
 import com.giaohang.modules.product.dto.response.ProductResponse;
+import com.giaohang.modules.product.dto.response.ProductSummaryResponse;
 import com.giaohang.modules.product.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +52,11 @@ public class ProductController {
         return ApiResponse.ok(productService.search(keyword, categoryId, minPrice, maxPrice, effectiveActive, pageable));
     }
 
+    @GetMapping("/summary")
+    public ApiResponse<ProductSummaryResponse> getSummary() {
+        return ApiResponse.ok(productService.getSummary());
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<ProductResponse> getById(@PathVariable UUID id) {
         return ApiResponse.ok(productService.getById(id));
@@ -79,6 +86,25 @@ public class ProductController {
             @Valid @RequestBody AdjustStockRequest request
     ) {
         return ApiResponse.ok("Cập nhật tồn kho thành công", productService.adjustStock(id, request));
+    }
+
+    @PatchMapping("/variants/{variantId}/stock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<ProductResponse> adjustVariantStock(
+            @PathVariable UUID variantId,
+            @Valid @RequestBody AdjustStockRequest request
+    ) {
+        return ApiResponse.ok("Cập nhật tồn kho biến thể thành công", productService.adjustVariantStock(variantId, request));
+    }
+
+    @GetMapping("/{id}/inventory-movements")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<PageResponse<InventoryMovementResponse>> getInventoryMovements(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ApiResponse.ok(productService.getInventoryMovements(id, page, size));
     }
 
     @DeleteMapping("/{id}")

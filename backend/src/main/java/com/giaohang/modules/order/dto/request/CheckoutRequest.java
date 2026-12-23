@@ -1,6 +1,8 @@
 package com.giaohang.modules.order.dto.request;
 
+import com.giaohang.modules.payment.entity.PaymentMethod;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record CheckoutRequest(
@@ -17,6 +19,23 @@ public record CheckoutRequest(
         String shippingAddress,
 
         @Size(max = 500, message = "Ghi chú tối đa 500 ký tự")
-        String note
+        String note,
+
+        @Size(max = 100, message = "Tỉnh/Thành phố tối đa 100 ký tự")
+        String province,
+
+        @Size(max = 100, message = "Quận/Huyện tối đa 100 ký tự")
+        String district,
+
+        @Size(max = 100, message = "Phường/Xã tối đa 100 ký tự")
+        String ward,
+
+        @Pattern(regexp = "^(road|fly)?$", message = "Phương thức vận chuyển chỉ hỗ trợ 'road' hoặc 'fly'")
+        String transport,
+
+        PaymentMethod paymentMethod
 ) {
+    public CheckoutRequest(String recipientName, String recipientPhone, String shippingAddress, String note) {
+        this(recipientName, recipientPhone, shippingAddress, note, null, null, null, null, PaymentMethod.COD);
+    }
 }

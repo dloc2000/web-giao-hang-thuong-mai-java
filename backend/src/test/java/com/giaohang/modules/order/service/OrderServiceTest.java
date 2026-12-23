@@ -5,7 +5,7 @@ import com.giaohang.common.exception.ErrorCode;
 import com.giaohang.modules.cart.entity.Cart;
 import com.giaohang.modules.cart.entity.CartItem;
 import com.giaohang.modules.cart.repository.CartRepository;
-import com.giaohang.modules.notification.event.OrderCreatedEvent;
+import com.giaohang.modules.notification.service.NotificationService;
 import com.giaohang.modules.order.dto.request.CheckoutRequest;
 import com.giaohang.modules.order.dto.response.OrderResponse;
 import com.giaohang.modules.order.entity.Order;
@@ -13,6 +13,7 @@ import com.giaohang.modules.order.entity.OrderStatus;
 import com.giaohang.modules.order.repository.OrderRepository;
 import com.giaohang.modules.product.entity.Product;
 import com.giaohang.modules.product.service.ProductService;
+import com.giaohang.modules.shipping.service.GhtkShippingService;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -48,7 +48,10 @@ class OrderServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private GhtkShippingService ghtkShippingService;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private OrderService orderService;
@@ -100,7 +103,7 @@ class OrderServiceTest {
         assertThat(cart.getItems()).isEmpty();
         verify(productService).decreaseStock(product, 2);
         verify(cartRepository).save(cart);
-        verify(eventPublisher).publishEvent(any(OrderCreatedEvent.class));
+        verify(notificationService).notifyOrderCreated(any(Order.class));
     }
 
     @Test
