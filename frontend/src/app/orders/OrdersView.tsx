@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, PackageCheck } from "lucide-react";
+import { Eye, PackageCheck, QrCode } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import {
   Alert,
   Badge,
@@ -27,7 +28,8 @@ import {
 import { extractApiErrorMessage, getStoredAccessToken } from "@/lib/auth";
 import { formatCurrencyVND, formatDateTimeVI } from "@/lib/format";
 import { fetchMyOrders } from "@/lib/order-api";
-import type { OrderResponse, OrderStatus } from "@/types/api";
+import { createPayOsPayment } from "@/lib/payment-api";
+import type { OrderResponse, OrderStatus, PaymentResponse } from "@/types/api";
 
 const STATUS_BADGE: Record<OrderStatus, { variant: BadgeVariant; label: string }> = {
   PENDING: { variant: "warning", label: "Chờ xử lý" },
@@ -48,6 +50,8 @@ export function OrdersView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
+  const [activePayment, setActivePayment] = useState<PaymentResponse | null>(null);
+  const [creatingQrOrderId, setCreatingQrOrderId] = useState<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
 
   const loadOrders = useCallback(async () => {
@@ -78,6 +82,23 @@ export function OrdersView() {
   useEffect(() => {
     void loadOrders();
   }, [loadOrders, authVersion]);
+
+  async function handleOpenPayOsQr(order: OrderResponse) {
+    const token = getStoredAccessToken();
+    if (!token) return;
+    setCreatingQrOrderId(order.id);
+    setError(null);
+    try {
+      const res = await createPayOsPayment(order.id, token);
+      if (res.data) {
+        setActivePayment(res.data);
+      }
+    } catch (err) {
+      setError(extractApiErrorMessage(err, "Không thể tạo mã QR thanh toán payOS"));
+    } finally {
+      setCreatingQrOrderId(null);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -164,19 +185,41 @@ export function OrdersView() {
                           {formatCurrencyVND(order.totalAmount)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusInfo.variant} dot>
-                            {statusInfo.label}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={statusInfo.variant} dot>
+                              {statusInfo.label}
+                            </Badge>
+                            {order.paymentStatus === "PAID" ? (
+                              <Badge variant="success">Đã thanh toán</Badge>
+                            ) : order.paymentMethod === "PAYOS" ? (
+                              <Badge variant="warning">Chờ VietQR</Badge>
+                            ) : (
+                              <Badge variant="neutral">COD</Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            leftIcon={<Eye className="h-3.5 w-3.5" />}
-                            onClick={() => setSelectedOrder(order)}
-                          >
-                            Xem
-                          </Button>
+                          <div className="inline-flex items-center gap-1">
+                            {order.paymentStatus !== "PAID" && order.status === "PENDING" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                loading={creatingQrOrderId === order.id}
+                                leftIcon={<QrCode className="h-3.5 w-3.5" />}
+                                onClick={() => void handleOpenPayOsQr(order)}
+                              >
+                                Quét QR
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={<Eye className="h-3.5 w-3.5" />}
+                              onClick={() => setSelectedOrder(order)}
+                            >
+                              Xem
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -281,6 +324,17 @@ export function OrdersView() {
           </div>
         )}
       </Modal>
+
+      <PayOsQrModal
+        payment={activePayment}
+        onClose={() => {
+          setActivePayment(null);
+          void loadOrders();
+        }}
+        onPaid={() => {
+          void loadOrders();
+        }}
+      />
     </div>
   );
 }

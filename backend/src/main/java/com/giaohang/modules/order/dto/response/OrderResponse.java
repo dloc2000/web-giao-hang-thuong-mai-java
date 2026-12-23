@@ -2,6 +2,8 @@ package com.giaohang.modules.order.dto.response;
 
 import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.entity.OrderStatus;
+import com.giaohang.modules.payment.entity.PaymentMethod;
+import com.giaohang.modules.payment.entity.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -12,6 +14,8 @@ public record OrderResponse(
         UUID id,
         String orderCode,
         OrderStatus status,
+        PaymentMethod paymentMethod,
+        PaymentStatus paymentStatus,
         BigDecimal subtotalAmount,
         BigDecimal shippingFee,
         BigDecimal totalAmount,
@@ -29,6 +33,8 @@ public record OrderResponse(
                 order.getId(),
                 order.getOrderCode(),
                 order.getStatus(),
+                order.getPaymentMethod(),
+                order.getPaymentStatus(),
                 order.getSubtotalAmount(),
                 order.getShippingFee(),
                 order.getTotalAmount(),

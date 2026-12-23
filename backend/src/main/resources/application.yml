@@ -43,3 +43,11 @@ app:
     pick-ward: ${GHTK_PICK_WARD:Phường Dịch Vọng}
     pick-address: ${GHTK_PICK_ADDRESS:Số 1 Duy Tân}
     default-transport: ${GHTK_DEFAULT_TRANSPORT:road}
+  payos:
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    return-url: ${PAYOS_RETURN_URL:http://localhost:3000/orders}
+    cancel-url: ${PAYOS_CANCEL_URL:http://localhost:3000/orders}
+    link-expiration-minutes: ${PAYOS_LINK_EXPIRATION_MINUTES:15}

@@ -12,6 +12,8 @@ import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.entity.OrderItem;
 import com.giaohang.modules.order.entity.OrderStatus;
 import com.giaohang.modules.order.repository.OrderRepository;
+import com.giaohang.modules.payment.entity.PaymentMethod;
+import com.giaohang.modules.payment.entity.PaymentStatus;
 import com.giaohang.modules.product.entity.Product;
 import com.giaohang.modules.product.service.ProductService;
 import com.giaohang.modules.shipping.dto.request.ShippingFeeRequest;
@@ -53,10 +55,14 @@ public class OrderService {
             throw new AppException(ErrorCode.CART_EMPTY);
         }
 
+        PaymentMethod paymentMethod = request.paymentMethod() != null ? request.paymentMethod() : PaymentMethod.COD;
+
         Order order = Order.builder()
                 .orderCode(generateOrderCode())
                 .user(user)
                 .status(OrderStatus.PENDING)
+                .paymentMethod(paymentMethod)
+                .paymentStatus(paymentMethod == PaymentMethod.PAYOS ? PaymentStatus.PENDING : PaymentStatus.UNPAID)
                 .subtotalAmount(BigDecimal.ZERO)
                 .shippingFee(BigDecimal.ZERO)
                 .totalAmount(BigDecimal.ZERO)

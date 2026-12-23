@@ -223,6 +223,16 @@ export type OrderStatus =
   | "ON_HOLD"
   | "RETURNED";
 
+export type PaymentMethod = "COD" | "PAYOS";
+
+export type PaymentStatus =
+  | "UNPAID"
+  | "PENDING"
+  | "PAID"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "FAILED";
+
 export interface CheckoutRequest {
   recipientName: string;
   recipientPhone: string;
@@ -232,6 +242,28 @@ export interface CheckoutRequest {
   district?: string;
   ward?: string;
   transport?: "road" | "fly";
+  paymentMethod?: PaymentMethod;
+}
+
+export interface PaymentResponse {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  provider: PaymentMethod;
+  payosOrderCode?: number | null;
+  paymentLinkId?: string | null;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  description?: string | null;
+  checkoutUrl?: string | null;
+  qrCode?: string | null;
+  bin?: string | null;
+  accountNumber?: string | null;
+  accountName?: string | null;
+  expiresAt?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
 }
 
 export interface ShippingFeeRequest {
@@ -281,6 +313,8 @@ export interface OrderResponse {
   id: string;
   orderCode: string;
   status: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
   subtotalAmount: number;
   shippingFee: number;
   totalAmount: number;

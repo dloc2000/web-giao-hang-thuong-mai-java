@@ -34,7 +34,12 @@ public enum ErrorCode {
     ORDER_NOT_FOUND("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng", HttpStatus.NOT_FOUND),
 
     SHIPPING_FEE_ERROR("SHIPPING_FEE_ERROR", "Không thể tính phí vận chuyển từ GHTK, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
-    SHIPPING_UNAVAILABLE("SHIPPING_UNAVAILABLE", "GHTK chưa hỗ trợ giao hàng đến địa chỉ này", HttpStatus.BAD_REQUEST);
+    SHIPPING_UNAVAILABLE("SHIPPING_UNAVAILABLE", "GHTK chưa hỗ trợ giao hàng đến địa chỉ này", HttpStatus.BAD_REQUEST),
+
+    PAYMENT_NOT_FOUND("PAYMENT_NOT_FOUND", "Không tìm thấy giao dịch thanh toán", HttpStatus.NOT_FOUND),
+    PAYMENT_GATEWAY_ERROR("PAYMENT_GATEWAY_ERROR", "Không thể kết nối cổng thanh toán payOS", HttpStatus.BAD_GATEWAY),
+    PAYMENT_ALREADY_PAID("PAYMENT_ALREADY_PAID", "Đơn hàng này đã được thanh toán", HttpStatus.CONFLICT),
+    INVALID_WEBHOOK_SIGNATURE("INVALID_WEBHOOK_SIGNATURE", "Chữ ký webhook thanh toán không hợp lệ", HttpStatus.BAD_REQUEST);
 
     private final String code;
     private final String message;

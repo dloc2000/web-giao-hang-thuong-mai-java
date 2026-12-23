@@ -1,5 +1,6 @@
 package com.giaohang.modules.order.dto.request;
 
+import com.giaohang.modules.payment.entity.PaymentMethod;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -30,9 +31,11 @@ public record CheckoutRequest(
         String ward,
 
         @Pattern(regexp = "^(road|fly)?$", message = "Phương thức vận chuyển chỉ hỗ trợ 'road' hoặc 'fly'")
-        String transport
+        String transport,
+
+        PaymentMethod paymentMethod
 ) {
     public CheckoutRequest(String recipientName, String recipientPhone, String shippingAddress, String note) {
-        this(recipientName, recipientPhone, shippingAddress, note, null, null, null, null);
+        this(recipientName, recipientPhone, shippingAddress, note, null, null, null, null, PaymentMethod.COD);
     }
 }

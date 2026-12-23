@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Banknote,
   Calculator,
   CheckCircle2,
   Plane,
+  QrCode,
   ShoppingCart,
   Truck,
 } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import {
   Alert,
   Breadcrumb,
@@ -31,8 +34,9 @@ import { extractApiErrorMessage, getStoredAccessToken, getStoredUser } from "@/l
 import { fetchCart, notifyCartUpdated } from "@/lib/cart-api";
 import { formatCurrencyVND } from "@/lib/format";
 import { checkoutOrder } from "@/lib/order-api";
+import { createPayOsPayment } from "@/lib/payment-api";
 import { calculateCartShippingFee } from "@/lib/shipping-api";
-import type { CartResponse, ShippingFeeResponse } from "@/types/api";
+import type { CartResponse, PaymentMethod, PaymentResponse, ShippingFeeResponse } from "@/types/api";
 
 const POPULAR_PROVINCES = [
   "Hà Nội",
@@ -63,7 +67,9 @@ export function CheckoutView() {
   const [ward, setWard] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [transport, setTransport] = useState<"road" | "fly">("road");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("PAYOS");
   const [note, setNote] = useState("");
+  const [activePayment, setActivePayment] = useState<PaymentResponse | null>(null);
 
   const [shippingQuote, setShippingQuote] = useState<ShippingFeeResponse | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -166,11 +172,21 @@ export function CheckoutView() {
           district: district.trim(),
           ward: ward.trim() || undefined,
           transport,
+          paymentMethod,
           note: note.trim() || undefined,
         },
         token
       );
       notifyCartUpdated();
+
+      if (paymentMethod === "PAYOS" && response.data) {
+        const payRes = await createPayOsPayment(response.data.id, token);
+        if (payRes.data) {
+          setActivePayment(payRes.data);
+          return;
+        }
+      }
+
       toast.push({
         variant: "success",
         title: "Đặt hàng thành công!",
@@ -364,6 +380,45 @@ export function CheckoutView() {
                     {quoteError && <Alert variant="warning">{quoteError}</Alert>}
                   </div>
 
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-ink">
+                      Phương thức thanh toán
+                    </label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("PAYOS")}
+                        className={`flex items-center gap-2.5 rounded-sm border px-3.5 py-2.5 text-left text-xs transition ${
+                          paymentMethod === "PAYOS"
+                            ? "border-brand-600 bg-brand-50 text-brand-900"
+                            : "border-border bg-surface text-ink-secondary hover:border-brand-300"
+                        }`}
+                      >
+                        <QrCode className="h-4 w-4 shrink-0" />
+                        <div>
+                          <p className="font-semibold">Chuyển khoản VietQR (payOS)</p>
+                          <p className="text-[11px] opacity-80">Quét QR ngân hàng · Xác nhận tự động</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("COD")}
+                        className={`flex items-center gap-2.5 rounded-sm border px-3.5 py-2.5 text-left text-xs transition ${
+                          paymentMethod === "COD"
+                            ? "border-brand-600 bg-brand-50 text-brand-900"
+                            : "border-border bg-surface text-ink-secondary hover:border-brand-300"
+                        }`}
+                      >
+                        <Banknote className="h-4 w-4 shrink-0" />
+                        <div>
+                          <p className="font-semibold">Thanh toán khi nhận hàng (COD)</p>
+                          <p className="text-[11px] opacity-80">Trả tiền mặt trực tiếp cho shipper</p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
                   <Textarea
                     label="Ghi chú giao hàng"
                     rows={2}
@@ -381,9 +436,9 @@ export function CheckoutView() {
                   <Button
                     type="submit"
                     loading={submitting}
-                    leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                    leftIcon={paymentMethod === "PAYOS" ? <QrCode className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                   >
-                    Xác nhận đặt hàng
+                    {paymentMethod === "PAYOS" ? "Đặt hàng & Tạo mã VietQR" : "Xác nhận đặt hàng"}
                   </Button>
                 </CardFooter>
               </form>
@@ -461,6 +516,21 @@ export function CheckoutView() {
           </div>
         )}
       </main>
+
+      <PayOsQrModal
+        payment={activePayment}
+        onClose={() => {
+          setActivePayment(null);
+          router.push("/orders");
+        }}
+        onPaid={() => {
+          toast.push({
+            variant: "success",
+            title: "Thanh toán VietQR thành công!",
+            description: "Đơn hàng của bạn đang được xử lý.",
+          });
+        }}
+      />
     </div>
   );
 }
