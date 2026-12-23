@@ -33,3 +33,4 @@ docs/
 | `cart` | Implemented | [cart/spec.md](./cart/spec.md) | `modules/cart` |
 | `order` | Implemented | [order/spec.md](./order/spec.md) | `modules/order` |
 | `shipping` | Implemented | [shipping/spec.md](./shipping/spec.md) | `modules/shipping` |
+| `support` | Implemented | [support/spec.md](./support/spec.md) | `modules/support` |

@@ -35,6 +35,9 @@ public enum ErrorCode {
 
     SHIPPING_FEE_ERROR("SHIPPING_FEE_ERROR", "Không thể tính phí vận chuyển từ GHTK, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
     SHIPPING_UNAVAILABLE("SHIPPING_UNAVAILABLE", "GHTK chưa hỗ trợ giao hàng đến địa chỉ này", HttpStatus.BAD_REQUEST);
+    CONVERSATION_NOT_FOUND("CONVERSATION_NOT_FOUND", "Không tìm thấy cuộc hội thoại", HttpStatus.NOT_FOUND),
+    CONVERSATION_CLOSED("CONVERSATION_CLOSED", "Cuộc hội thoại đã đóng", HttpStatus.BAD_REQUEST),
+    TICKET_NOT_FOUND("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ", HttpStatus.NOT_FOUND);
 
     private final String code;
     private final String message;

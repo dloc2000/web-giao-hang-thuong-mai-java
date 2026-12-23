@@ -41,7 +41,8 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/**",
-            "/actuator/health"
+            "/actuator/health",
+            "/ws/**"
     };
 
     @Bean
