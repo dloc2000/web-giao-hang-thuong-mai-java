@@ -41,6 +41,12 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- WebSocket + STOMP for real-time customer support chat -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+
         <!-- Jakarta Bean Validation + Hibernate Validator -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

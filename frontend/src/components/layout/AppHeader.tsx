@@ -10,6 +10,7 @@ import {
   PackageCheck,
   ShoppingCart,
   Store,
+  TicketCheck,
   Truck,
   User,
 } from "lucide-react";
@@ -199,6 +200,16 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
                     >
                       <PackageCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
                       Đơn hàng của tôi
+                    </Link>
+
+                    <Link
+                      href="/tickets"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-brand-50 hover:text-brand-800 transition-colors"
+                    >
+                      <TicketCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                      Ticket hỗ trợ
                     </Link>
 
                     {user.role === "ADMIN" && (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, PackageCheck, QrCode } from "lucide-react";
+import { Eye, MessageSquarePlus, PackageCheck, QrCode } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import {
@@ -14,8 +14,10 @@ import {
   Card,
   CardContent,
   EmptyState,
+  Input,
   Modal,
   Pagination,
+  Select,
   Skeleton,
   Table,
   TableBody,
@@ -24,12 +26,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Textarea,
+  useToast,
 } from "@/components/ui";
 import { extractApiErrorMessage, getStoredAccessToken } from "@/lib/auth";
 import { formatCurrencyVND, formatDateTimeVI } from "@/lib/format";
 import { fetchMyOrders } from "@/lib/order-api";
 import { createPayOsPayment } from "@/lib/payment-api";
-import type { OrderResponse, OrderStatus, PaymentResponse } from "@/types/api";
+import { createTicket } from "@/lib/support-api";
+import type { OrderResponse, OrderStatus, PaymentResponse, TicketPriority } from "@/types/api";
 
 const STATUS_BADGE: Record<OrderStatus, { variant: BadgeVariant; label: string }> = {
   PENDING: { variant: "warning", label: "Chờ xử lý" },
@@ -42,6 +47,7 @@ const STATUS_BADGE: Record<OrderStatus, { variant: BadgeVariant; label: string }
 };
 
 export function OrdersView() {
+  const toast = useToast();
   const [orders, setOrders] = useState<OrderResponse[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -52,6 +58,12 @@ export function OrdersView() {
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
   const [activePayment, setActivePayment] = useState<PaymentResponse | null>(null);
   const [creatingQrOrderId, setCreatingQrOrderId] = useState<string | null>(null);
+  const [ticketOrder, setTicketOrder] = useState<OrderResponse | null>(null);
+  const [ticketSubject, setTicketSubject] = useState("");
+  const [ticketDesc, setTicketDesc] = useState("");
+  const [ticketPriority, setTicketPriority] = useState<TicketPriority>("MEDIUM");
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+  const [ticketError, setTicketError] = useState<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
 
   const loadOrders = useCallback(async () => {
@@ -97,6 +109,40 @@ export function OrdersView() {
       setError(extractApiErrorMessage(err, "Không thể tạo mã QR thanh toán payOS"));
     } finally {
       setCreatingQrOrderId(null);
+    }
+  }
+
+  async function handleCreateTicket(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ticketOrder) return;
+    const token = getStoredAccessToken();
+    if (!token) return;
+
+    setTicketSubmitting(true);
+    setTicketError(null);
+    try {
+      const response = await createTicket(
+        {
+          orderId: ticketOrder.id,
+          subject: ticketSubject.trim(),
+          description: ticketDesc.trim(),
+          priority: ticketPriority,
+        },
+        token
+      );
+      toast.push({
+        variant: "success",
+        title: "Đã gửi yêu cầu hỗ trợ",
+        description: response.data ? `Mã ticket: ${response.data.ticketCode}` : undefined,
+      });
+      setTicketOrder(null);
+      setTicketSubject("");
+      setTicketDesc("");
+      setTicketPriority("MEDIUM");
+    } catch (err) {
+      setTicketError(extractApiErrorMessage(err));
+    } finally {
+      setTicketSubmitting(false);
     }
   }
 
@@ -198,7 +244,7 @@ export function OrdersView() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
                             {order.paymentStatus !== "PAID" && order.status === "PENDING" && (
                               <Button
@@ -211,6 +257,17 @@ export function OrdersView() {
                                 Quét QR
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={<MessageSquarePlus className="h-3.5 w-3.5" />}
+                              onClick={() => {
+                                setTicketOrder(order);
+                                setTicketError(null);
+                              }}
+                            >
+                              Khiếu nại
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -335,6 +392,52 @@ export function OrdersView() {
           void loadOrders();
         }}
       />
+
+      <Modal
+        open={Boolean(ticketOrder)}
+        onClose={() => setTicketOrder(null)}
+        title="Gửi ticket / khiếu nại đơn hàng"
+        description={ticketOrder ? `Gắn với mã đơn ${ticketOrder.orderCode}` : undefined}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setTicketOrder(null)}>
+              Hủy
+            </Button>
+            <Button type="submit" form="create-ticket-form" loading={ticketSubmitting}>
+              Gửi yêu cầu
+            </Button>
+          </>
+        }
+      >
+        <form id="create-ticket-form" onSubmit={handleCreateTicket} className="space-y-4">
+          {ticketError && <Alert variant="danger">{ticketError}</Alert>}
+          <Input
+            label="Tiêu đề"
+            required
+            placeholder="Ví dụ: Hàng giao thiếu phụ kiện"
+            value={ticketSubject}
+            onChange={(e) => setTicketSubject(e.target.value)}
+          />
+          <Select
+            label="Mức độ ưu tiên"
+            value={ticketPriority}
+            onChange={(e) => setTicketPriority(e.target.value as TicketPriority)}
+            options={[
+              { label: "Thấp (LOW)", value: "LOW" },
+              { label: "Trung bình (MEDIUM)", value: "MEDIUM" },
+              { label: "Cao (HIGH)", value: "HIGH" },
+            ]}
+          />
+          <Textarea
+            label="Mô tả chi tiết"
+            required
+            rows={4}
+            placeholder="Mô tả cụ thể vấn đề bạn gặp phải..."
+            value={ticketDesc}
+            onChange={(e) => setTicketDesc(e.target.value)}
+          />
+        </form>
+      </Modal>
     </div>
   );
 }

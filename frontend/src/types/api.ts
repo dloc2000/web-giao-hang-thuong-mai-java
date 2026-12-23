@@ -326,3 +326,62 @@ export interface OrderResponse {
   createdAt: string;
   updatedAt: string;
 }
+
+export type ConversationStatus = "OPEN" | "CLOSED";
+export type TicketPriority = "LOW" | "MEDIUM" | "HIGH";
+export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
+
+export interface ConversationResponse {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  assignedAdminId?: string | null;
+  assignedAdminName?: string | null;
+  status: ConversationStatus;
+  lastMessageAt?: string | null;
+  lastMessagePreview?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessageResponse {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: Role;
+  content: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface CreateTicketRequest {
+  orderId: string;
+  subject: string;
+  description: string;
+  priority?: TicketPriority;
+}
+
+export interface UpdateTicketRequest {
+  status: TicketStatus;
+  adminNote?: string;
+}
+
+export interface TicketResponse {
+  id: string;
+  ticketCode: string;
+  orderId: string;
+  orderCode: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  subject: string;
+  description: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  adminNote?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
