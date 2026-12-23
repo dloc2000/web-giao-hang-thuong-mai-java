@@ -27,14 +27,18 @@ import java.util.UUID;
 @Table(
         name = "inventory_movements",
         indexes = {
-                @Index(name = "idx_inventory_movements_variant_created", columnList = "variant_id, created_at"),
-                @Index(name = "idx_inventory_movements_reference", columnList = "reference_type, reference_id")
+                @Index(name = "idx_inventory_movements_product_created", columnList = "product_id, created_at"),
+                @Index(name = "idx_inventory_movements_variant_created", columnList = "variant_id, created_at")
         }
 )
 public class InventoryMovement extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "variant_id", nullable = false)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
     private ProductVariant variant;
 
     @Enumerated(EnumType.STRING)

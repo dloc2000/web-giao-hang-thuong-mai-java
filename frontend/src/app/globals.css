@@ -1,29 +1,125 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  /* Forest / Emerald Brand Scale */
+  --color-brand-50: #effaf4;
+  --color-brand-100: #d7f2e3;
+  --color-brand-200: #b2e5ca;
+  --color-brand-300: #7dd1a7;
+  --color-brand-400: #42b57f;
+  --color-brand-500: #1b945e;
+  --color-brand-600: #0f6b4a;
+  --color-brand-700: #0b4d36;
+  --color-brand-800: #093d2b;
+  --color-brand-900: #073123;
+  --color-brand-950: #041d15;
+
+  /* Semantic Surface & Text Tokens */
+  --color-canvas: #f5f7f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #edf2ef;
+  --color-border: #d4ddd8;
+  --color-border-strong: #9fb3a8;
+  --color-ink: #111f19;
+  --color-ink-secondary: #3f5249;
+  --color-ink-muted: #64786e;
+
+  /* Semantic Status Colors */
+  --color-success: #0f6b4a;
+  --color-success-bg: #e7f6ee;
+  --color-success-border: #a6d9be;
+
+  --color-warning: #9a5b0a;
+  --color-warning-bg: #fdf5e7;
+  --color-warning-border: #ebd09b;
+
+  --color-danger: #b42318;
+  --color-danger-bg: #fef0ee;
+  --color-danger-border: #f5b9b3;
+
+  --color-info: #1b5e5a;
+  --color-info-bg: #e9f4f3;
+  --color-info-border: #a8cfcc;
+
+  /* Typography */
+  --font-sans: var(--font-roboto), "Roboto", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-roboto), "Roboto", ui-monospace, SFMono-Regular, monospace;
+
+  /* Sharp Geometric Radii (2px - 4px) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+
+  /* Flat / Crisp Elevation */
+  --shadow-focus: 0 0 0 3px rgba(15, 107, 74, 0.22);
+  --shadow-overlay: 0 12px 32px -8px rgba(7, 49, 35, 0.18), 0 2px 6px rgba(7, 49, 35, 0.08);
+  --shadow-toast: 0 8px 24px -6px rgba(7, 49, 35, 0.22);
+
+  /* Motion */
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-slide-up: slide-up 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-toast-in: toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 
 @layer base {
   html,
   body {
-    @apply bg-[#F8FAFC] text-slate-900 antialiased;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
   }
 }
 
-/* Custom subtle scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

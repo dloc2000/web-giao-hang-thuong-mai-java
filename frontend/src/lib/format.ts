@@ -1,41 +1,31 @@
-export function formatVnd(amount: number): string {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(amount);
+const vndFormatter = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+export function formatCurrencyVND(amount: number): string {
+  return vndFormatter.format(amount);
 }
 
-export function formatPriceRange(minPrice: number, maxPrice: number): string {
-  if (minPrice === maxPrice) {
-    return formatVnd(minPrice);
-  }
-  return `${formatVnd(minPrice)} – ${formatVnd(maxPrice)}`;
+export function formatNumberWithDots(rawValue: string): string {
+  const digits = rawValue.replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-export function formatDateTime(iso: string): string {
+export function stripNonDigits(rawValue: string): string {
+  return rawValue.replace(/\D/g, "");
+}
+
+export function formatDateTimeVI(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
   return new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(iso));
-}
-
-export function extractErrorMessage(err: unknown, fallback = "Đã có lỗi xảy ra"): string {
-  if (err && typeof err === "object") {
-    const record = err as { message?: string; errors?: Record<string, string> };
-    if (record.errors && Object.keys(record.errors).length > 0) {
-      const firstError = Object.values(record.errors)[0];
-      return firstError || record.message || fallback;
-    }
-    if (record.message) {
-      return record.message;
-    }
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  return fallback;
+  }).format(date);
 }

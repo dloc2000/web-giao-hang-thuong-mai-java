@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,15 +31,17 @@ public class CategoryController {
     private final CategoryService categoryService;
 
     @GetMapping
-    public ApiResponse<List<CategoryResponse>> findAll(
-            @RequestParam(defaultValue = "false") boolean activeOnly
+    public ApiResponse<List<CategoryResponse>> getAll(
+            @RequestParam(defaultValue = "false") boolean includeInactive,
+            Authentication authentication
     ) {
-        return ApiResponse.ok(categoryService.findAll(activeOnly));
+        boolean showInactive = includeInactive && isAdmin(authentication);
+        return ApiResponse.ok(categoryService.getAll(showInactive));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CategoryResponse> findById(@PathVariable UUID id) {
-        return ApiResponse.ok(categoryService.findById(id));
+    public ApiResponse<CategoryResponse> getById(@PathVariable UUID id) {
+        return ApiResponse.ok(categoryService.getById(id));
     }
 
     @PostMapping
@@ -62,6 +65,12 @@ public class CategoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<Void> delete(@PathVariable UUID id) {
         categoryService.delete(id);
-        return ApiResponse.ok("Xóa danh mục thành công", null);
+        return ApiResponse.ok("Ẩn danh mục thành công", null);
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

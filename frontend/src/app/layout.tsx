@@ -1,26 +1,26 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Roboto } from "next/font/google";
+import { ToastProvider } from "@/components/ui";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const roboto = Roboto({
   subsets: ["latin", "vietnamese"],
-  variable: "--font-sans",
+  weight: ["400", "500", "700"],
+  variable: "--font-roboto",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "GiaoHang Commerce — Quản lý Sản phẩm",
-  description: "Hệ thống quản trị sản phẩm, biến thể SKU, danh mục và tồn kho hiện đại",
+  title: "GiaoHang UI — Thương mại & Giao vận",
+  description: "Hệ thống quản lý sản phẩm, giỏ hàng và giao hàng thương mại.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={plusJakarta.variable}>
-      <body className="font-sans min-h-screen">{children}</body>
+    <html lang="vi" className={roboto.variable}>
+      <body className="min-h-screen bg-canvas text-ink antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

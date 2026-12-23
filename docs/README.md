@@ -29,4 +29,7 @@ docs/
 |---------|------------|------|----------------|
 | `auth`  | Scaffolded | [auth/spec.md](./auth/spec.md) | `modules/auth` |
 | `user`  | Scaffolded | [user/spec.md](./user/spec.md) | `modules/user` |
-| `product` | In Progress | [product/spec.md](./product/spec.md) | `modules/product` |
+| `product` | Implemented | [product/spec.md](./product/spec.md) | `modules/product` |
+| `cart` | Implemented | [cart/spec.md](./cart/spec.md) | `modules/cart` |
+| `order` | Implemented | [order/spec.md](./order/spec.md) | `modules/order` |
+| `shipping` | Implemented | [shipping/spec.md](./shipping/spec.md) | `modules/shipping` |

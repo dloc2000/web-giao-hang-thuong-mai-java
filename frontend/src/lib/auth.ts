@@ -1,51 +1,57 @@
-import { apiFetch } from "@/lib/api";
-import type { AuthResponse, UserResponse } from "@/types/api";
+import type { ApiResponse, AuthResponse, UserResponse } from "@/types/api";
+import { apiFetch } from "./api";
 
-const STORAGE_KEY = "giaohang_admin_session";
+const TOKEN_STORAGE_KEY = "giaohang_access_token";
+const USER_STORAGE_KEY = "giaohang_user";
 
-export interface StoredSession {
-  accessToken: string;
-  refreshToken: string;
-  user: UserResponse;
+export function getStoredAccessToken(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY) ?? undefined;
 }
 
-export function getStoredSession(): StoredSession | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
+export function getStoredUser(): UserResponse | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.localStorage.getItem(USER_STORAGE_KEY);
+  if (!raw) return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StoredSession) : null;
+    return JSON.parse(raw) as UserResponse;
   } catch {
     return null;
   }
 }
 
-export function saveSession(auth: AuthResponse): StoredSession {
-  const session: StoredSession = {
-    accessToken: auth.accessToken,
-    refreshToken: auth.refreshToken,
-    user: auth.user,
-  };
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-  }
-  return session;
+export function saveAuthSession(auth: AuthResponse): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(TOKEN_STORAGE_KEY, auth.accessToken);
+  window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(auth.user));
 }
 
-export function clearSession(): void {
-  if (typeof window !== "undefined") {
-    window.localStorage.removeItem(STORAGE_KEY);
-  }
+export function clearAuthSession(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.localStorage.removeItem(USER_STORAGE_KEY);
 }
 
-export async function loginAdmin(email: string, password: string): Promise<StoredSession> {
-  const res = await apiFetch<AuthResponse>("/auth/login", {
+export async function loginApi(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
+  return apiFetch<AuthResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  if (!res.data) {
-    throw new Error("Không nhận được dữ liệu đăng nhập");
+}
+
+export function extractApiErrorMessage(err: unknown, fallback = "Đã xảy ra lỗi, vui lòng thử lại"): string {
+  if (err instanceof TypeError && err.message.toLowerCase().includes("fetch")) {
+    return "Không kết nối được tới Backend API (http://localhost:8080). Hãy kiểm tra server Spring Boot đã chạy và cấu hình CORS.";
   }
-  return saveSession(res.data);
+  if (err && typeof err === "object") {
+    const maybeApi = err as { message?: string; errors?: Record<string, string> };
+    if (maybeApi.errors) {
+      const firstFieldError = Object.values(maybeApi.errors)[0];
+      if (firstFieldError) return firstFieldError;
+    }
+    if (typeof maybeApi.message === "string" && maybeApi.message.trim()) {
+      return maybeApi.message;
+    }
+  }
+  return fallback;
 }

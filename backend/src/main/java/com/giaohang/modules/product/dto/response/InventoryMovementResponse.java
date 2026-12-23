@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public record InventoryMovementResponse(
         UUID id,
+        UUID productId,
         UUID variantId,
         String sku,
         InventoryMovementType movementType,
@@ -21,10 +22,14 @@ public record InventoryMovementResponse(
 ) {
 
     public static InventoryMovementResponse from(InventoryMovement movement) {
+        String sku = movement.getVariant() != null
+                ? movement.getVariant().getSku()
+                : movement.getProduct().getSku();
         return new InventoryMovementResponse(
                 movement.getId(),
-                movement.getVariant().getId(),
-                movement.getVariant().getSku(),
+                movement.getProduct().getId(),
+                movement.getVariant() != null ? movement.getVariant().getId() : null,
+                sku,
                 movement.getMovementType(),
                 movement.getQuantityDelta(),
                 movement.getStockAfter(),

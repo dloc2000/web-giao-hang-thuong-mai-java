@@ -2,17 +2,17 @@ package com.giaohang.modules.product.controller;
 
 import com.giaohang.common.dto.ApiResponse;
 import com.giaohang.common.dto.PageResponse;
-import com.giaohang.modules.product.dto.request.InventoryAdjustmentRequest;
+import com.giaohang.modules.product.dto.request.AdjustStockRequest;
 import com.giaohang.modules.product.dto.request.ProductRequest;
-import com.giaohang.modules.product.dto.request.UpdateProductStatusRequest;
 import com.giaohang.modules.product.dto.response.InventoryMovementResponse;
 import com.giaohang.modules.product.dto.response.ProductResponse;
 import com.giaohang.modules.product.dto.response.ProductSummaryResponse;
-import com.giaohang.modules.product.dto.response.ProductVariantResponse;
-import com.giaohang.modules.product.entity.ProductStatus;
 import com.giaohang.modules.product.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @RestController
@@ -41,13 +42,14 @@ public class ProductController {
     public ApiResponse<PageResponse<ProductResponse>> search(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) UUID categoryId,
-            @RequestParam(required = false) ProductStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Boolean active,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            Authentication authentication
     ) {
-        return ApiResponse.ok(productService.search(keyword, categoryId, status, page, size, sortBy, sortDir));
+        Boolean effectiveActive = isAdmin(authentication) ? active : Boolean.TRUE;
+        return ApiResponse.ok(productService.search(keyword, categoryId, minPrice, maxPrice, effectiveActive, pageable));
     }
 
     @GetMapping("/summary")
@@ -56,67 +58,65 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<ProductResponse> findById(@PathVariable UUID id) {
-        return ApiResponse.ok(productService.findById(id));
+    public ApiResponse<ProductResponse> getById(@PathVariable UUID id) {
+        return ApiResponse.ok(productService.getById(id));
     }
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<ProductResponse>> create(
-            @Valid @RequestBody ProductRequest request,
-            Authentication authentication
-    ) {
-        String email = authentication != null ? authentication.getName() : null;
+    public ResponseEntity<ApiResponse<ProductResponse>> create(@Valid @RequestBody ProductRequest request) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Tạo sản phẩm thành công", productService.create(request, email)));
+                .body(ApiResponse.ok("Tạo sản phẩm thành công", productService.create(request)));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<ProductResponse> update(
             @PathVariable UUID id,
-            @Valid @RequestBody ProductRequest request,
-            Authentication authentication
+            @Valid @RequestBody ProductRequest request
     ) {
-        String email = authentication != null ? authentication.getName() : null;
-        return ApiResponse.ok("Cập nhật sản phẩm thành công", productService.update(id, request, email));
+        return ApiResponse.ok("Cập nhật sản phẩm thành công", productService.update(id, request));
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/{id}/stock")
     @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<ProductResponse> updateStatus(
+    public ApiResponse<ProductResponse> adjustStock(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateProductStatusRequest request
+            @Valid @RequestBody AdjustStockRequest request
     ) {
-        return ApiResponse.ok("Cập nhật trạng thái thành công", productService.updateStatus(id, request.status()));
+        return ApiResponse.ok("Cập nhật tồn kho thành công", productService.adjustStock(id, request));
+    }
+
+    @PatchMapping("/variants/{variantId}/stock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<ProductResponse> adjustVariantStock(
+            @PathVariable UUID variantId,
+            @Valid @RequestBody AdjustStockRequest request
+    ) {
+        return ApiResponse.ok("Cập nhật tồn kho biến thể thành công", productService.adjustVariantStock(variantId, request));
+    }
+
+    @GetMapping("/{id}/inventory-movements")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<PageResponse<InventoryMovementResponse>> getInventoryMovements(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ApiResponse.ok(productService.getInventoryMovements(id, page, size));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<Void> delete(@PathVariable UUID id) {
-        productService.softDelete(id);
-        return ApiResponse.ok("Xóa sản phẩm thành công", null);
+        productService.delete(id);
+        return ApiResponse.ok("Ẩn sản phẩm thành công", null);
     }
 
-    @PostMapping("/variants/{variantId}/inventory")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<ProductVariantResponse> adjustInventory(
-            @PathVariable UUID variantId,
-            @Valid @RequestBody InventoryAdjustmentRequest request,
-            Authentication authentication
-    ) {
-        String email = authentication != null ? authentication.getName() : null;
-        return ApiResponse.ok("Điều chỉnh tồn kho thành công", productService.adjustInventory(variantId, request, email));
-    }
-
-    @GetMapping("/variants/{variantId}/inventory-movements")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<PageResponse<InventoryMovementResponse>> getInventoryMovements(
-            @PathVariable UUID variantId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
-    ) {
-        return ApiResponse.ok(productService.getInventoryMovements(variantId, page, size));
+    private boolean isAdmin(Authentication authentication) {
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

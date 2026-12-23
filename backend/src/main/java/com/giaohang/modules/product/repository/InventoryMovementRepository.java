@@ -9,5 +9,7 @@ import java.util.UUID;
 
 public interface InventoryMovementRepository extends JpaRepository<InventoryMovement, UUID> {
 
+    Page<InventoryMovement> findByProductIdOrderByCreatedAtDesc(UUID productId, Pageable pageable);
+
     Page<InventoryMovement> findByVariantIdOrderByCreatedAtDesc(UUID variantId, Pageable pageable);
 }

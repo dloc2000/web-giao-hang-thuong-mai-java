@@ -2,6 +2,7 @@ package com.giaohang.modules.product.service;
 
 import com.giaohang.common.exception.AppException;
 import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.common.util.SlugUtils;
 import com.giaohang.modules.product.dto.request.CategoryRequest;
 import com.giaohang.modules.product.dto.response.CategoryResponse;
 import com.giaohang.modules.product.entity.Category;
@@ -22,97 +23,73 @@ public class CategoryService {
     private final ProductRepository productRepository;
 
     @Transactional(readOnly = true)
-    public List<CategoryResponse> findAll(boolean activeOnly) {
-        List<Category> categories = activeOnly
-                ? categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc()
-                : categoryRepository.findAllByOrderBySortOrderAscNameAsc();
+    public List<CategoryResponse> getAll(boolean includeInactive) {
+        List<Category> categories = includeInactive
+                ? categoryRepository.findAllByOrderByNameAsc()
+                : categoryRepository.findByActiveTrueOrderByNameAsc();
         return categories.stream().map(CategoryResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public CategoryResponse findById(UUID id) {
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
-        return CategoryResponse.from(category);
+    public CategoryResponse getById(UUID id) {
+        return CategoryResponse.from(findEntityById(id));
     }
 
     @Transactional
     public CategoryResponse create(CategoryRequest request) {
-        String slug = SlugUtils.toSlug(request.slug(), request.name());
+        String slug = resolveSlug(request.slug(), request.name());
         if (categoryRepository.existsBySlug(slug)) {
-            throw new AppException(ErrorCode.CATEGORY_SLUG_EXISTS);
+            throw new AppException(ErrorCode.SLUG_ALREADY_EXISTS);
         }
 
-        Category parent = resolveParent(request.parentId(), null);
-
         Category category = Category.builder()
-                .parent(parent)
                 .name(request.name().trim())
                 .slug(slug)
-                .description(trimToNull(request.description()))
-                .imageUrl(trimToNull(request.imageUrl()))
-                .sortOrder(request.sortOrder() != null ? request.sortOrder() : 0)
+                .description(request.description() != null ? request.description().trim() : null)
                 .active(request.active() == null || request.active())
                 .build();
-
         return CategoryResponse.from(categoryRepository.save(category));
     }
 
     @Transactional
     public CategoryResponse update(UUID id, CategoryRequest request) {
-        Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
-
-        String slug = SlugUtils.toSlug(request.slug(), request.name());
+        Category category = findEntityById(id);
+        String slug = resolveSlug(request.slug(), request.name());
         if (categoryRepository.existsBySlugAndIdNot(slug, id)) {
-            throw new AppException(ErrorCode.CATEGORY_SLUG_EXISTS);
+            throw new AppException(ErrorCode.SLUG_ALREADY_EXISTS);
         }
 
-        Category parent = resolveParent(request.parentId(), id);
-
-        category.setParent(parent);
         category.setName(request.name().trim());
         category.setSlug(slug);
-        category.setDescription(trimToNull(request.description()));
-        category.setImageUrl(trimToNull(request.imageUrl()));
-        if (request.sortOrder() != null) {
-            category.setSortOrder(request.sortOrder());
+        category.setDescription(request.description() != null ? request.description().trim() : null);
+        if (Boolean.FALSE.equals(request.active())
+                && category.isActive()
+                && productRepository.existsByCategoryIdAndActiveTrue(id)) {
+            throw new AppException(ErrorCode.CATEGORY_HAS_PRODUCTS);
         }
         if (request.active() != null) {
             category.setActive(request.active());
         }
-
         return CategoryResponse.from(categoryRepository.save(category));
     }
 
     @Transactional
     public void delete(UUID id) {
-        Category category = categoryRepository.findById(id)
+        Category category = findEntityById(id);
+        if (productRepository.existsByCategoryIdAndActiveTrue(id)) {
+            throw new AppException(ErrorCode.CATEGORY_HAS_PRODUCTS);
+        }
+        category.setActive(false);
+        categoryRepository.save(category);
+    }
+
+    public Category findEntityById(UUID id) {
+        return categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
-
-        if (categoryRepository.existsByParentId(id) || productRepository.existsByCategoryIdAndDeletedAtIsNull(id)) {
-            throw new AppException(ErrorCode.CATEGORY_IN_USE);
-        }
-
-        categoryRepository.delete(category);
     }
 
-    private Category resolveParent(UUID parentId, UUID selfId) {
-        if (parentId == null) {
-            return null;
-        }
-        if (parentId.equals(selfId)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Danh mục không thể là danh mục cha của chính nó");
-        }
-        return categoryRepository.findById(parentId)
-                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND, "Không tìm thấy danh mục cha"));
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+    private String resolveSlug(String requestedSlug, String name) {
+        String raw = (requestedSlug != null && !requestedSlug.isBlank()) ? requestedSlug : name;
+        return SlugUtils.toSlug(raw);
     }
 }

@@ -1,168 +1,147 @@
-import { apiFetch } from "@/lib/api";
-import type { PageResponse } from "@/types/api";
 import type {
+  AdjustStockRequest,
+  ApiResponse,
   CategoryRequest,
   CategoryResponse,
-  InventoryAdjustmentRequest,
   InventoryMovementResponse,
+  PageResponse,
+  ProductQueryParams,
   ProductRequest,
   ProductResponse,
-  ProductStatus,
   ProductSummaryResponse,
-  ProductVariantResponse,
-} from "@/types/product";
+} from "@/types/api";
+import { apiFetch } from "./api";
 
-export interface ProductQueryParams {
-  keyword?: string;
-  categoryId?: string;
-  status?: ProductStatus | "";
-  page?: number;
-  size?: number;
-  sortBy?: string;
-  sortDir?: "asc" | "desc";
+export function fetchCategories(
+  includeInactive = false,
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse[]>> {
+  const query = includeInactive ? "?includeInactive=true" : "";
+  return apiFetch<CategoryResponse[]>(`/categories${query}`, { accessToken });
 }
 
-export async function fetchCategories(activeOnly = false): Promise<CategoryResponse[]> {
-  const res = await apiFetch<CategoryResponse[]>(`/categories?activeOnly=${activeOnly}`);
-  return res.data ?? [];
+export function fetchCategoryById(id: string): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>(`/categories/${id}`);
 }
 
-export async function createCategory(payload: CategoryRequest, accessToken: string): Promise<CategoryResponse> {
-  const res = await apiFetch<CategoryResponse>("/categories", {
+export function createCategory(
+  payload: CategoryRequest,
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>("/categories", {
     method: "POST",
-    accessToken,
     body: JSON.stringify(payload),
+    accessToken,
   });
-  return res.data!;
 }
 
-export async function updateCategory(
+export function updateCategory(
   id: string,
   payload: CategoryRequest,
-  accessToken: string
-): Promise<CategoryResponse> {
-  const res = await apiFetch<CategoryResponse>(`/categories/${id}`, {
+  accessToken?: string
+): Promise<ApiResponse<CategoryResponse>> {
+  return apiFetch<CategoryResponse>(`/categories/${id}`, {
     method: "PUT",
-    accessToken,
     body: JSON.stringify(payload),
+    accessToken,
   });
-  return res.data!;
 }
 
-export async function deleteCategory(id: string, accessToken: string): Promise<void> {
-  await apiFetch<void>(`/categories/${id}`, {
+export function deleteCategory(id: string, accessToken?: string): Promise<ApiResponse<void>> {
+  return apiFetch<void>(`/categories/${id}`, {
     method: "DELETE",
     accessToken,
   });
 }
 
-export async function fetchProducts(params: ProductQueryParams = {}): Promise<PageResponse<ProductResponse>> {
+export function fetchProducts(
+  params: ProductQueryParams = {},
+  accessToken?: string
+): Promise<ApiResponse<PageResponse<ProductResponse>>> {
   const searchParams = new URLSearchParams();
   if (params.keyword?.trim()) searchParams.set("keyword", params.keyword.trim());
   if (params.categoryId) searchParams.set("categoryId", params.categoryId);
-  if (params.status) searchParams.set("status", params.status);
-  searchParams.set("page", String(params.page ?? 0));
-  searchParams.set("size", String(params.size ?? 12));
-  if (params.sortBy) searchParams.set("sortBy", params.sortBy);
-  if (params.sortDir) searchParams.set("sortDir", params.sortDir);
+  if (typeof params.minPrice === "number") searchParams.set("minPrice", String(params.minPrice));
+  if (typeof params.maxPrice === "number") searchParams.set("maxPrice", String(params.maxPrice));
+  if (typeof params.active === "boolean") searchParams.set("active", String(params.active));
+  if (typeof params.page === "number") searchParams.set("page", String(params.page));
+  if (typeof params.size === "number") searchParams.set("size", String(params.size));
+  if (params.sort) searchParams.set("sort", params.sort);
 
-  const res = await apiFetch<PageResponse<ProductResponse>>(`/products?${searchParams.toString()}`);
-  return (
-    res.data ?? {
-      items: [],
-      page: 0,
-      size: 12,
-      totalElements: 0,
-      totalPages: 0,
-      last: true,
-    }
-  );
-}
-
-export async function fetchProductSummary(): Promise<ProductSummaryResponse> {
-  const res = await apiFetch<ProductSummaryResponse>("/products/summary");
-  return (
-    res.data ?? {
-      totalProducts: 0,
-      activeProducts: 0,
-      draftProducts: 0,
-      lowStockVariants: 0,
-      totalStockQuantity: 0,
-    }
-  );
-}
-
-export async function createProduct(payload: ProductRequest, accessToken: string): Promise<ProductResponse> {
-  const res = await apiFetch<ProductResponse>("/products", {
-    method: "POST",
+  const query = searchParams.toString();
+  return apiFetch<PageResponse<ProductResponse>>(`/products${query ? `?${query}` : ""}`, {
     accessToken,
-    body: JSON.stringify(payload),
   });
-  return res.data!;
 }
 
-export async function updateProduct(
+export function fetchProductById(id: string): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}`);
+}
+
+export function createProduct(
+  payload: ProductRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>("/products", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function updateProduct(
   id: string,
   payload: ProductRequest,
-  accessToken: string
-): Promise<ProductResponse> {
-  const res = await apiFetch<ProductResponse>(`/products/${id}`, {
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}`, {
     method: "PUT",
-    accessToken,
     body: JSON.stringify(payload),
-  });
-  return res.data!;
-}
-
-export async function updateProductStatus(
-  id: string,
-  status: ProductStatus,
-  accessToken: string
-): Promise<ProductResponse> {
-  const res = await apiFetch<ProductResponse>(`/products/${id}/status`, {
-    method: "PATCH",
     accessToken,
-    body: JSON.stringify({ status }),
   });
-  return res.data!;
 }
 
-export async function deleteProduct(id: string, accessToken: string): Promise<void> {
-  await apiFetch<void>(`/products/${id}`, {
+export function adjustProductStock(
+  id: string,
+  payload: AdjustStockRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/${id}/stock`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function deleteProduct(id: string, accessToken?: string): Promise<ApiResponse<void>> {
+  return apiFetch<void>(`/products/${id}`, {
     method: "DELETE",
     accessToken,
   });
 }
 
-export async function adjustVariantInventory(
-  variantId: string,
-  payload: InventoryAdjustmentRequest,
-  accessToken: string
-): Promise<ProductVariantResponse> {
-  const res = await apiFetch<ProductVariantResponse>(`/products/variants/${variantId}/inventory`, {
-    method: "POST",
-    accessToken,
-    body: JSON.stringify(payload),
-  });
-  return res.data!;
+export function fetchProductSummary(): Promise<ApiResponse<ProductSummaryResponse>> {
+  return apiFetch<ProductSummaryResponse>("/products/summary");
 }
 
-export async function fetchInventoryMovements(
+export function adjustVariantStock(
   variantId: string,
-  accessToken: string
-): Promise<PageResponse<InventoryMovementResponse>> {
-  const res = await apiFetch<PageResponse<InventoryMovementResponse>>(
-    `/products/variants/${variantId}/inventory-movements?page=0&size=20`,
+  payload: AdjustStockRequest,
+  accessToken?: string
+): Promise<ApiResponse<ProductResponse>> {
+  return apiFetch<ProductResponse>(`/products/variants/${variantId}/stock`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+    accessToken,
+  });
+}
+
+export function fetchInventoryMovements(
+  productId: string,
+  accessToken?: string
+): Promise<ApiResponse<PageResponse<InventoryMovementResponse>>> {
+  return apiFetch<PageResponse<InventoryMovementResponse>>(
+    `/products/${productId}/inventory-movements?page=0&size=20`,
     { accessToken }
-  );
-  return (
-    res.data ?? {
-      items: [],
-      page: 0,
-      size: 20,
-      totalElements: 0,
-      totalPages: 0,
-      last: true,
-    }
   );
 }
