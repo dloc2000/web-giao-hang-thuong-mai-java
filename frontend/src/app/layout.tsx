@@ -4,13 +4,6 @@ import { ChatWidget } from "@/components/support/ChatWidget";
 import { ToastProvider } from "@/components/ui";
 import "./globals.css";
 
-const roboto = Roboto({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "700"],
-  variable: "--font-roboto",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: "GiaoHang UI — Thương mại & Giao vận",
   description: "Hệ thống quản lý sản phẩm, giỏ hàng và giao hàng thương mại.",
@@ -18,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={roboto.variable}>
+    <html lang="vi">
       <body className="min-h-screen bg-canvas text-ink antialiased">
         <ToastProvider>
           {children}

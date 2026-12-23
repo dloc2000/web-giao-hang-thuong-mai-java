@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   LayoutDashboard,
-  LogIn,
   LogOut,
   PackageCheck,
   ShoppingCart,
@@ -14,14 +14,13 @@ import {
   Truck,
   User,
 } from "lucide-react";
-import { Alert, Badge, Button, Input, Modal, useToast } from "@/components/ui";
+import { Badge, useToast } from "@/components/ui";
 import {
+  AUTH_SESSION_CHANGED_EVENT,
   clearAuthSession,
   extractApiErrorMessage,
   getStoredAccessToken,
   getStoredUser,
-  loginApi,
-  saveAuthSession,
 } from "@/lib/auth";
 import { CART_UPDATED_EVENT, fetchCart } from "@/lib/cart-api";
 import type { UserResponse } from "@/types/api";
@@ -31,15 +30,11 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ onAuthChange }: AppHeaderProps) {
+  const router = useRouter();
   const toast = useToast();
   const [user, setUser] = useState<UserResponse | null>(null);
   const [cartCount, setCartCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const loadCartCount = useCallback(async () => {
@@ -57,8 +52,13 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
   }, []);
 
   useEffect(() => {
-    setUser(getStoredUser());
-    void loadCartCount();
+    const syncAuthSession = () => {
+      setUser(getStoredUser());
+      void loadCartCount();
+    };
+    syncAuthSession();
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncAuthSession);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncAuthSession);
   }, [loadCartCount]);
 
   useEffect(() => {
@@ -87,32 +87,6 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
     };
   }, [menuOpen]);
 
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const response = await loginApi(email.trim(), password);
-      if (response.data) {
-        saveAuthSession(response.data);
-        setUser(response.data.user);
-        setLoginOpen(false);
-        setPassword("");
-        void loadCartCount();
-        toast.push({
-          variant: "success",
-          title: "Đăng nhập thành công",
-          description: `${response.data.user.fullName} (${response.data.user.role})`,
-        });
-        onAuthChange?.();
-      }
-    } catch (err) {
-      setError(extractApiErrorMessage(err, "Email hoặc mật khẩu không đúng"));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   function handleLogout() {
     clearAuthSession();
     setUser(null);
@@ -120,6 +94,7 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
     setMenuOpen(false);
     toast.push({ variant: "info", title: "Đã đăng xuất" });
     onAuthChange?.();
+    router.replace("/login");
   }
 
   return (
@@ -182,15 +157,21 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
                     role="menu"
                     className="absolute right-0 mt-1.5 w-56 rounded-sm border border-border-strong bg-surface py-1 shadow-[var(--shadow-overlay)] animate-[slide-up_160ms_cubic-bezier(0.16,1,0.3,1)]"
                   >
-                    <div className="border-b border-border px-3 py-2.5">
-                      <p className="text-sm font-semibold text-ink truncate">{user.fullName}</p>
-                      <p className="text-xs text-ink-muted truncate">{user.email}</p>
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      aria-label={`Mở hồ sơ của ${user.fullName}`}
+                      onClick={() => setMenuOpen(false)}
+                      className="block border-b border-border px-3 py-2.5 transition-colors hover:bg-brand-50 focus-visible:bg-brand-50"
+                    >
+                      <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
+                      <p className="truncate text-xs text-ink-muted">{user.email}</p>
                       <div className="mt-1.5">
                         <Badge variant={user.role === "ADMIN" ? "brand" : "neutral"}>
                           {user.role}
                         </Badge>
                       </div>
-                    </div>
+                    </Link>
 
                     <Link
                       href="/orders"
@@ -237,61 +218,17 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
                 )}
               </div>
             ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setLoginOpen(true)}
-                leftIcon={<LogIn className="h-3.5 w-3.5" />}
+              <Link
+                href="/login"
+                className="inline-flex min-h-9 items-center gap-2 rounded-sm border border-brand-700 bg-brand-700 px-3 text-sm font-semibold text-white transition-colors hover:border-brand-800 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
               >
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
                 Đăng nhập
-              </Button>
+              </Link>
             )}
           </div>
         </div>
       </header>
-
-      <Modal
-        open={loginOpen}
-        onClose={() => {
-          setLoginOpen(false);
-          setError(null);
-        }}
-        title="Đăng nhập"
-        description="Đăng nhập để mua sắm hoặc truy cập trang quản lý (nếu là ADMIN)."
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setLoginOpen(false)}>
-              Hủy
-            </Button>
-            <Button type="submit" form="global-login-form" loading={submitting}>
-              Đăng nhập
-            </Button>
-          </>
-        }
-      >
-        <form id="global-login-form" onSubmit={handleLogin} className="space-y-4">
-          {error && <Alert variant="danger">{error}</Alert>}
-          <Input
-            label="Email"
-            type="email"
-            required
-            placeholder="admin@giaohang.vn"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-          <Input
-            label="Mật khẩu"
-            type="password"
-            required
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </form>
-      </Modal>
     </>
   );
 }
