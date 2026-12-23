@@ -14,6 +14,7 @@
 
 ### 2.1. User & phân quyền — phụ trách: Dương
 - Đăng ký / đăng nhập (JWT), quên mật khẩu
+- Đổi mật khẩu tại trang bảo mật hồ sơ bằng OTP gửi email (OTP 6 số, hiệu lực 5 phút, tối đa 5 lần nhập sai)
 - Phân quyền theo role: CUSTOMER / ADMIN-SHOP / SHIPPER
 - Quản lý hồ sơ cá nhân (profile)
 - Sổ địa chỉ giao hàng (thêm / sửa / xóa, đặt mặc định)
@@ -51,7 +52,7 @@
 
 | # | Chức năng chính | Hạng mục con cần thực thi | Dev phụ trách |
 |---|---|---|---|
-| 1 | User & phân quyền | Đăng ký / đăng nhập (JWT), quên mật khẩu | Dương |
+| 1 | User & phân quyền | Đăng ký / đăng nhập (JWT), quên và đổi mật khẩu bằng OTP email | Dương |
 | 1 | User & phân quyền | Phân quyền theo role: CUSTOMER / ADMIN-SHOP / SHIPPER | Dương |
 | 1 | User & phân quyền | Quản lý hồ sơ cá nhân (profile) | Dương |
 | 1 | User & phân quyền | Sổ địa chỉ giao hàng (thêm / sửa / xóa, đặt mặc định) | Dương |

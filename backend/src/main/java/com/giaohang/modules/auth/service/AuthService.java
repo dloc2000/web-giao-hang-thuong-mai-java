@@ -10,6 +10,7 @@ import com.giaohang.modules.user.dto.response.UserResponse;
 import com.giaohang.modules.user.entity.Role;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
+import com.giaohang.modules.otp.service.OtpService;
 import com.giaohang.security.CustomUserDetailsService;
 import com.giaohang.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final CustomUserDetailsService userDetailsService;
     private final JwtService jwtService;
+    private final OtpService otpService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -49,6 +51,24 @@ public class AuthService {
         User saved = userRepository.save(user);
         UserDetails userDetails = userDetailsService.loadUserByUsername(saved.getEmail());
         return issueTokens(userDetails, saved);
+    }
+
+    @Transactional
+    public void requestPasswordReset(String email) {
+        String normalizedEmail = email.trim().toLowerCase();
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            otpService.sendOtp(normalizedEmail, "PASSWORD_RESET");
+        }
+    }
+
+    @Transactional
+    public boolean resetPassword(String email, String code, String newPassword) {
+        String normalizedEmail = email.trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null || !otpService.verifyOtp(normalizedEmail, "PASSWORD_RESET", code)) return false;
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        return true;
     }
 
     @Transactional(readOnly = true)

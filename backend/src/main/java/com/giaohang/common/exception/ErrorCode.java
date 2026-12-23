@@ -50,4 +50,8 @@ public enum ErrorCode {
     private final String code;
     private final String message;
     private final HttpStatus httpStatus;
+
+    public String getMessage() {
+        return message;
+    }
 }
