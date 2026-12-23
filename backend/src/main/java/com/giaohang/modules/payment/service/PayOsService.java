@@ -2,6 +2,7 @@ package com.giaohang.modules.payment.service;
 
 import com.giaohang.common.exception.AppException;
 import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.modules.notification.service.NotificationService;
 import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.entity.OrderStatus;
 import com.giaohang.modules.order.repository.OrderRepository;
@@ -44,6 +45,7 @@ public class PayOsService {
     private final PaymentWebhookLogRepository webhookLogRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public PayOsService(
             @Qualifier("payOsRestClient") RestClient payOsRestClient,
@@ -51,7 +53,8 @@ public class PayOsService {
             PaymentRepository paymentRepository,
             PaymentWebhookLogRepository webhookLogRepository,
             OrderRepository orderRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            NotificationService notificationService
     ) {
         this.payOsRestClient = payOsRestClient;
         this.properties = properties;
@@ -59,6 +62,7 @@ public class PayOsService {
         this.webhookLogRepository = webhookLogRepository;
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -303,6 +307,9 @@ public class PayOsService {
         }
         orderRepository.save(order);
         paymentRepository.save(payment);
+        if (notificationService != null) {
+            notificationService.notifyPaymentSucceeded(order);
+        }
     }
 
     private Map<String, Object> callPayOsPost(String path, Map<String, Object> body) {

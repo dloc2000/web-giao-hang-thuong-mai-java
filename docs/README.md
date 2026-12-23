@@ -34,4 +34,5 @@ docs/
 | `order` | Implemented | [order/spec.md](./order/spec.md) | `modules/order` |
 | `shipping` | Implemented | [shipping/spec.md](./shipping/spec.md) | `modules/shipping` |
 | `payment` | Implemented | [payment/spec.md](./payment/spec.md) | `modules/payment` |
+| `notification` | Implemented | [notification/spec.md](./notification/spec.md) | `modules/notification` |
 | `support` | Implemented | [support/spec.md](./support/spec.md) | `modules/support` |

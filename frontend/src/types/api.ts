@@ -327,6 +327,49 @@ export interface OrderResponse {
   updatedAt: string;
 }
 
+export type NotificationType =
+  | "ORDER_CREATED"
+  | "ORDER_STATUS_CHANGED"
+  | "PAYMENT_SUCCEEDED"
+  | "INTERNAL_ORDER_ALERT"
+  | "INTERNAL_SHIPMENT_ASSIGNED"
+  | "INTERNAL_BROADCAST"
+  | "PROMOTION"
+  | "SYSTEM";
+
+export interface NotificationResponse {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  linkUrl?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  read: boolean;
+  readAt?: string | null;
+  pushStatus: string;
+  emailSent: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferenceResponse {
+  pushEnabled: boolean;
+  emailEnabled: boolean;
+  inAppEnabled: boolean;
+  orderUpdatesEnabled: boolean;
+  paymentUpdatesEnabled: boolean;
+  promotionEnabled: boolean;
+}
+
+export interface UpdateNotificationPreferenceRequest {
+  pushEnabled?: boolean;
+  emailEnabled?: boolean;
+  inAppEnabled?: boolean;
+  orderUpdatesEnabled?: boolean;
+  paymentUpdatesEnabled?: boolean;
+  promotionEnabled?: boolean;
+}
+
 export type ConversationStatus = "OPEN" | "CLOSED";
 export type TicketPriority = "LOW" | "MEDIUM" | "HIGH";
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";

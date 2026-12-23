@@ -6,6 +6,7 @@ import com.giaohang.common.exception.ErrorCode;
 import com.giaohang.modules.cart.entity.Cart;
 import com.giaohang.modules.cart.entity.CartItem;
 import com.giaohang.modules.cart.repository.CartRepository;
+import com.giaohang.modules.notification.service.NotificationService;
 import com.giaohang.modules.order.dto.request.CheckoutRequest;
 import com.giaohang.modules.order.dto.response.OrderResponse;
 import com.giaohang.modules.order.entity.Order;
@@ -44,6 +45,7 @@ public class OrderService {
     private final ProductService productService;
     private final UserRepository userRepository;
     private final GhtkShippingService ghtkShippingService;
+    private final NotificationService notificationService;
 
     @Transactional
     public OrderResponse checkout(String userEmail, CheckoutRequest request) {
@@ -132,7 +134,27 @@ public class OrderService {
         cart.getItems().clear();
         cartRepository.save(cart);
 
+        if (notificationService != null) {
+            notificationService.notifyOrderCreated(savedOrder);
+        }
+
         return OrderResponse.from(savedOrder);
+    }
+
+    @Transactional
+    public OrderResponse updateOrderStatus(UUID orderId, OrderStatus nextStatus) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        OrderStatus oldStatus = order.getStatus();
+        if (oldStatus == nextStatus) {
+            return OrderResponse.from(order);
+        }
+        order.setStatus(nextStatus);
+        Order saved = orderRepository.save(order);
+        if (notificationService != null) {
+            notificationService.notifyOrderStatusChanged(saved, oldStatus, nextStatus);
+        }
+        return OrderResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
