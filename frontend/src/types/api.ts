@@ -53,32 +53,119 @@ export interface CategoryRequest {
   active?: boolean;
 }
 
+export interface ProductVariantResponse {
+  id: string;
+  sku: string;
+  name: string;
+  attributes: Record<string, string>;
+  price: number;
+  compareAtPrice?: number | null;
+  stockQuantity: number;
+  reservedQuantity: number;
+  availableStock: number;
+  weightGrams: number;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  active: boolean;
+}
+
+export interface ProductImageResponse {
+  id: string;
+  variantId?: string | null;
+  imageUrl: string;
+  altText?: string | null;
+  primary: boolean;
+  sortOrder: number;
+}
+
 export interface ProductResponse {
   id: string;
   name: string;
   slug: string;
   sku: string;
+  brand?: string | null;
+  shortDescription?: string | null;
   description?: string | null;
   price: number;
   stockQuantity: number;
+  weightGrams?: number;
   imageUrl?: string | null;
   active: boolean;
   categoryId: string;
   categoryName: string;
+  variants?: ProductVariantResponse[];
+  images?: ProductImageResponse[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProductVariantRequest {
+  id?: string;
+  sku: string;
+  name: string;
+  attributes?: Record<string, string>;
+  price: number;
+  compareAtPrice?: number | null;
+  stockQuantity: number;
+  weightGrams?: number;
+  active?: boolean;
+}
+
+export interface ProductImageRequest {
+  id?: string;
+  imageUrl: string;
+  altText?: string;
+  primary?: boolean;
+  sortOrder?: number;
 }
 
 export interface ProductRequest {
   name: string;
   slug?: string;
   sku: string;
+  brand?: string;
+  shortDescription?: string;
   description?: string;
   price: number;
   stockQuantity?: number;
+  weightGrams?: number;
   imageUrl?: string;
   categoryId: string;
   active?: boolean;
+  variants?: ProductVariantRequest[];
+  images?: ProductImageRequest[];
+}
+
+export interface ProductSummaryResponse {
+  totalProducts: number;
+  activeProducts: number;
+  inactiveProducts: number;
+  lowStockProducts: number;
+  totalStockQuantity: number;
+}
+
+export type InventoryMovementType =
+  | "IMPORT"
+  | "RESERVE"
+  | "RELEASE"
+  | "DEDUCT"
+  | "RETURN"
+  | "ADJUSTMENT";
+
+export interface InventoryMovementResponse {
+  id: string;
+  productId: string;
+  variantId?: string | null;
+  sku: string;
+  movementType: InventoryMovementType;
+  quantityDelta: number;
+  stockAfter: number;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  note?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
 }
 
 export interface ProductQueryParams {
@@ -136,11 +223,80 @@ export type OrderStatus =
   | "ON_HOLD"
   | "RETURNED";
 
+export type PaymentMethod = "COD" | "PAYOS";
+
+export type PaymentStatus =
+  | "UNPAID"
+  | "PENDING"
+  | "PAID"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "FAILED";
+
 export interface CheckoutRequest {
   recipientName: string;
   recipientPhone: string;
   shippingAddress: string;
   note?: string;
+  province?: string;
+  district?: string;
+  ward?: string;
+  transport?: "road" | "fly";
+  paymentMethod?: PaymentMethod;
+}
+
+export interface PaymentResponse {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  provider: PaymentMethod;
+  payosOrderCode?: number | null;
+  paymentLinkId?: string | null;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  description?: string | null;
+  checkoutUrl?: string | null;
+  qrCode?: string | null;
+  bin?: string | null;
+  accountNumber?: string | null;
+  accountName?: string | null;
+  expiresAt?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface ShippingFeeRequest {
+  province: string;
+  district: string;
+  ward?: string;
+  address?: string;
+  weightGrams?: number;
+  value?: number;
+  transport?: "road" | "fly";
+  deliverOption?: "xteam" | "none";
+}
+
+export interface ShippingExtraFeeItem {
+  type: string;
+  title: string;
+  amount: number;
+  display: string;
+}
+
+export interface ShippingFeeResponse {
+  carrier: string;
+  deliverable: boolean;
+  totalFee: number;
+  shipFeeOnly: number;
+  insuranceFee: number;
+  extraFees: ShippingExtraFeeItem[];
+  areaName?: string | null;
+  deliveryType?: string | null;
+  transport: string;
+  weightGrams: number;
+  pickupLocation: string;
+  deliveryLocation: string;
 }
 
 export interface OrderItemResponse {
@@ -157,6 +313,8 @@ export interface OrderResponse {
   id: string;
   orderCode: string;
   status: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
   subtotalAmount: number;
   shippingFee: number;
   totalAmount: number;
@@ -167,6 +325,49 @@ export interface OrderResponse {
   items: OrderItemResponse[];
   createdAt: string;
   updatedAt: string;
+}
+
+export type NotificationType =
+  | "ORDER_CREATED"
+  | "ORDER_STATUS_CHANGED"
+  | "PAYMENT_SUCCEEDED"
+  | "INTERNAL_ORDER_ALERT"
+  | "INTERNAL_SHIPMENT_ASSIGNED"
+  | "INTERNAL_BROADCAST"
+  | "PROMOTION"
+  | "SYSTEM";
+
+export interface NotificationResponse {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  linkUrl?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  read: boolean;
+  readAt?: string | null;
+  pushStatus: string;
+  emailSent: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferenceResponse {
+  pushEnabled: boolean;
+  emailEnabled: boolean;
+  inAppEnabled: boolean;
+  orderUpdatesEnabled: boolean;
+  paymentUpdatesEnabled: boolean;
+  promotionEnabled: boolean;
+}
+
+export interface UpdateNotificationPreferenceRequest {
+  pushEnabled?: boolean;
+  emailEnabled?: boolean;
+  inAppEnabled?: boolean;
+  orderUpdatesEnabled?: boolean;
+  paymentUpdatesEnabled?: boolean;
+  promotionEnabled?: boolean;
 }
 
 export type ConversationStatus = "OPEN" | "CLOSED";

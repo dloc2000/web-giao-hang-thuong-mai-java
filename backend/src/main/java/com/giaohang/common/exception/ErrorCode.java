@@ -20,9 +20,11 @@ public enum ErrorCode {
 
     CATEGORY_NOT_FOUND("CATEGORY_NOT_FOUND", "Không tìm thấy danh mục sản phẩm", HttpStatus.NOT_FOUND),
     PRODUCT_NOT_FOUND("PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm", HttpStatus.NOT_FOUND),
+    VARIANT_NOT_FOUND("VARIANT_NOT_FOUND", "Không tìm thấy biến thể sản phẩm", HttpStatus.NOT_FOUND),
     SLUG_ALREADY_EXISTS("SLUG_ALREADY_EXISTS", "Slug đã tồn tại", HttpStatus.CONFLICT),
     SKU_ALREADY_EXISTS("SKU_ALREADY_EXISTS", "Mã SKU đã tồn tại", HttpStatus.CONFLICT),
-    CATEGORY_HAS_PRODUCTS("CATEGORY_HAS_PRODUCTS", "Danh mục đang có sản phẩm hoạt động, không thể ẩn", HttpStatus.CONFLICT),
+    CATEGORY_HAS_PRODUCTS("CATEGORY_HAS_PRODUCTS", "Danh mục đang có sản phẩm hoạt động, không thể ẩn",
+            HttpStatus.CONFLICT),
 
     CART_ITEM_NOT_FOUND("CART_ITEM_NOT_FOUND", "Không tìm thấy sản phẩm trong giỏ hàng", HttpStatus.NOT_FOUND),
     CART_EMPTY("CART_EMPTY", "Giỏ hàng đang trống, không thể tạo đơn hàng", HttpStatus.BAD_REQUEST),
@@ -32,6 +34,15 @@ public enum ErrorCode {
 
     ORDER_NOT_FOUND("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng", HttpStatus.NOT_FOUND),
 
+    SHIPPING_FEE_ERROR("SHIPPING_FEE_ERROR", "Không thể tính phí vận chuyển từ GHTK, vui lòng thử lại",
+            HttpStatus.BAD_GATEWAY),
+    SHIPPING_UNAVAILABLE("SHIPPING_UNAVAILABLE", "GHTK chưa hỗ trợ giao hàng đến địa chỉ này", HttpStatus.BAD_REQUEST),
+
+    PAYMENT_NOT_FOUND("PAYMENT_NOT_FOUND", "Không tìm thấy giao dịch thanh toán", HttpStatus.NOT_FOUND),
+    PAYMENT_GATEWAY_ERROR("PAYMENT_GATEWAY_ERROR", "Không thể kết nối cổng thanh toán payOS", HttpStatus.BAD_GATEWAY),
+    PAYMENT_ALREADY_PAID("PAYMENT_ALREADY_PAID", "Đơn hàng này đã được thanh toán", HttpStatus.CONFLICT),
+    INVALID_WEBHOOK_SIGNATURE("INVALID_WEBHOOK_SIGNATURE", "Chữ ký webhook thanh toán không hợp lệ",
+            HttpStatus.BAD_REQUEST),
     CONVERSATION_NOT_FOUND("CONVERSATION_NOT_FOUND", "Không tìm thấy cuộc hội thoại", HttpStatus.NOT_FOUND),
     CONVERSATION_CLOSED("CONVERSATION_CLOSED", "Cuộc hội thoại đã đóng", HttpStatus.BAD_REQUEST),
     TICKET_NOT_FOUND("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ", HttpStatus.NOT_FOUND);
