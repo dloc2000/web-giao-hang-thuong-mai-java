@@ -22,11 +22,19 @@ import {
   getWebSocketUrl,
   sendConversationMessageRest,
 } from "@/lib/support-api";
-import type { ChatMessageResponse, ConversationResponse } from "@/types/api";
+import type { ChatMessageResponse, ConversationResponse, ConversationStatus } from "@/types/api";
+
+type StatusFilter = "ALL" | ConversationStatus;
+
+const CONVERSATION_STATUS_LABEL: Record<ConversationStatus, string> = {
+  OPEN: "Đang mở",
+  CLOSED: "Đã đóng",
+};
 
 export function AdminSupportConsole() {
   const toast = useToast();
   const [conversations, setConversations] = useState<ConversationResponse[]>([]);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageResponse[]>([]);
   const [input, setInput] = useState("");
@@ -37,6 +45,13 @@ export function AdminSupportConsole() {
   const clientRef = useRef<Client | null>(null);
   const roomSubRef = useRef<StompSubscription | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  const openCount = conversations.filter((c) => c.status === "OPEN").length;
+  const closedCount = conversations.filter((c) => c.status === "CLOSED").length;
+  const filteredConversations =
+    statusFilter === "ALL"
+      ? conversations
+      : conversations.filter((c) => c.status === statusFilter);
 
   const selectedConversation = conversations.find((c) => c.id === selectedId) ?? null;
   const currentUser = getStoredUser();
@@ -218,18 +233,52 @@ export function AdminSupportConsole() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 min-h-[540px]">
         <Card className="overflow-hidden flex flex-col">
-          <div className="border-b border-border bg-surface-muted/70 px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-ink-secondary">
-            Hội thoại ({conversations.length})
+          <div className="space-y-2.5 border-b border-border bg-surface-muted/70 px-4 py-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-secondary">
+              Hội thoại ({filteredConversations.length})
+            </div>
+            <div className="grid grid-cols-3 gap-1" role="tablist" aria-label="Lọc trạng thái hội thoại">
+              {(
+                [
+                  { value: "ALL", label: "Tất cả", count: conversations.length },
+                  { value: "OPEN", label: "Đang mở", count: openCount },
+                  { value: "CLOSED", label: "Đã đóng", count: closedCount },
+                ] as const
+              ).map((tab) => {
+                const active = statusFilter === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setStatusFilter(tab.value)}
+                    className={cn(
+                      "rounded-xs border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap",
+                      active
+                        ? "border-brand-700 bg-brand-600 text-white"
+                        : "border-border bg-surface text-ink-secondary hover:border-brand-600 hover:text-ink"
+                    )}
+                  >
+                    {tab.label} ({tab.count})
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="flex-1 overflow-y-auto divide-y divide-border">
             {loadingList ? (
               <div className="p-4 text-xs text-ink-muted">Đang tải danh sách...</div>
-            ) : conversations.length === 0 ? (
+            ) : filteredConversations.length === 0 ? (
               <div className="p-6 text-center text-xs text-ink-muted">
-                Chưa có khách hàng nào mở hội thoại.
+                {statusFilter === "OPEN"
+                  ? "Không có hội thoại nào đang mở."
+                  : statusFilter === "CLOSED"
+                    ? "Không có hội thoại nào đã đóng."
+                    : "Chưa có khách hàng nào mở hội thoại."}
               </div>
             ) : (
-              conversations.map((conv) => {
+              filteredConversations.map((conv) => {
                 const active = conv.id === selectedId;
                 return (
                   <button
@@ -246,7 +295,7 @@ export function AdminSupportConsole() {
                         {conv.customerName}
                       </span>
                       <Badge variant={conv.status === "OPEN" ? "success" : "neutral"}>
-                        {conv.status}
+                        {CONVERSATION_STATUS_LABEL[conv.status]}
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted truncate">{conv.customerEmail}</p>
@@ -273,9 +322,14 @@ export function AdminSupportConsole() {
             <>
               <div className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink truncate">
-                    {selectedConversation.customerName}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-ink truncate">
+                      {selectedConversation.customerName}
+                    </p>
+                    <Badge variant={selectedConversation.status === "OPEN" ? "success" : "neutral"}>
+                      {CONVERSATION_STATUS_LABEL[selectedConversation.status]}
+                    </Badge>
+                  </div>
                   <p className="text-xs text-ink-muted truncate">
                     {selectedConversation.customerEmail}
                   </p>

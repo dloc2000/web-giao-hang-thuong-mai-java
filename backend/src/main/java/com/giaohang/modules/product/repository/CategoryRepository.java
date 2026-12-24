@@ -8,9 +8,9 @@ import java.util.UUID;
 
 public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
-    List<Category> findByActiveTrueOrderByNameAsc();
+    List<Category> findByActiveTrueOrderByUpdatedAtDescNameAsc();
 
-    List<Category> findAllByOrderByNameAsc();
+    List<Category> findAllByOrderByUpdatedAtDescNameAsc();
 
     boolean existsBySlug(String slug);
 
