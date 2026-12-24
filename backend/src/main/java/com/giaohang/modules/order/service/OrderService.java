@@ -21,6 +21,7 @@ import com.giaohang.modules.shipping.dto.request.ShippingFeeRequest;
 import com.giaohang.modules.shipping.dto.response.ShippingFeeResponse;
 import com.giaohang.modules.shipping.service.GhtkShippingService;
 import com.giaohang.modules.user.entity.User;
+import com.giaohang.modules.user.entity.Role;
 import com.giaohang.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -141,12 +142,26 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse updateOrderStatus(UUID orderId, OrderStatus nextStatus) {
+    public OrderResponse updateOrderStatus(String actorEmail, UUID orderId, OrderStatus nextStatus) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        User actor = findUserByEmail(actorEmail);
+        if (actor.getRole() == Role.SHIPPER && (order.getAssignedShipper() == null
+                || !order.getAssignedShipper().getId().equals(actor.getId()))) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         OrderStatus oldStatus = order.getStatus();
         if (oldStatus == nextStatus) {
             return OrderResponse.from(order);
+        }
+        if (!isAllowedTransition(oldStatus, nextStatus)) {
+            throw new AppException(ErrorCode.INVALID_ORDER_TRANSITION);
+        }
+        if (actor.getRole() == Role.SHIPPER && !isAllowedShipperTransition(oldStatus, nextStatus)) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (nextStatus == OrderStatus.SHIPPING && order.getAssignedShipper() == null) {
+            throw new AppException(ErrorCode.INVALID_ORDER_TRANSITION, "Cần gán shipper trước khi chuyển đơn sang đang giao");
         }
         order.setStatus(nextStatus);
         Order saved = orderRepository.save(order);
@@ -154,6 +169,49 @@ public class OrderService {
             notificationService.notifyOrderStatusChanged(saved, oldStatus, nextStatus);
         }
         return OrderResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getAdminOrders(Pageable pageable) {
+        return PageResponse.from(orderRepository.findAllByOrderByCreatedAtDesc(pageable).map(OrderResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getShipperOrders(String email, Pageable pageable) {
+        User shipper = findUserByEmail(email);
+        if (shipper.getRole() != Role.SHIPPER) throw new AppException(ErrorCode.FORBIDDEN);
+        return PageResponse.from(orderRepository.findByAssignedShipperIdOrderByCreatedAtDesc(shipper.getId(), pageable)
+                .map(OrderResponse::from));
+    }
+
+    @Transactional
+    public OrderResponse assignShipper(UUID orderId, UUID shipperId) {
+        Order order = orderRepository.findById(orderId).orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        User shipper = userRepository.findById(shipperId)
+                .filter(user -> user.getRole() == Role.SHIPPER && user.isActive())
+                .orElseThrow(() -> new AppException(ErrorCode.SHIPPER_NOT_FOUND));
+        if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.RETURNED) {
+            throw new AppException(ErrorCode.INVALID_ORDER_TRANSITION, "Không thể gán shipper cho đơn đã kết thúc");
+        }
+        order.setAssignedShipper(shipper);
+        return OrderResponse.from(orderRepository.save(order));
+    }
+
+    private boolean isAllowedTransition(OrderStatus from, OrderStatus to) {
+        return switch (from) {
+            case PENDING -> to == OrderStatus.PROCESSING || to == OrderStatus.CANCELLED || to == OrderStatus.ON_HOLD;
+            case PROCESSING -> to == OrderStatus.SHIPPING || to == OrderStatus.CANCELLED || to == OrderStatus.ON_HOLD;
+            case SHIPPING -> to == OrderStatus.DELIVERED || to == OrderStatus.ON_HOLD || to == OrderStatus.RETURNED;
+            case ON_HOLD -> to == OrderStatus.PROCESSING || to == OrderStatus.SHIPPING || to == OrderStatus.CANCELLED || to == OrderStatus.RETURNED;
+            case DELIVERED, CANCELLED, RETURNED -> false;
+        };
+    }
+
+    private boolean isAllowedShipperTransition(OrderStatus from, OrderStatus to) {
+        return (from == OrderStatus.PROCESSING && to == OrderStatus.SHIPPING)
+                || (from == OrderStatus.SHIPPING && (to == OrderStatus.DELIVERED
+                || to == OrderStatus.ON_HOLD || to == OrderStatus.RETURNED))
+                || (from == OrderStatus.ON_HOLD && to == OrderStatus.SHIPPING);
     }
 
     @Transactional(readOnly = true)

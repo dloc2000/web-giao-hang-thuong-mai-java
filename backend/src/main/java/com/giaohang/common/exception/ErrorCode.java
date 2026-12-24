@@ -33,6 +33,8 @@ public enum ErrorCode {
     STOCK_CONFLICT("STOCK_CONFLICT", "Tồn kho vừa thay đổi bởi giao dịch khác, vui lòng thử lại", HttpStatus.CONFLICT),
 
     ORDER_NOT_FOUND("ORDER_NOT_FOUND", "Không tìm thấy đơn hàng", HttpStatus.NOT_FOUND),
+    INVALID_ORDER_TRANSITION("INVALID_ORDER_TRANSITION", "Không thể chuyển sang trạng thái đơn hàng này", HttpStatus.CONFLICT),
+    SHIPPER_NOT_FOUND("SHIPPER_NOT_FOUND", "Không tìm thấy shipper đang hoạt động", HttpStatus.NOT_FOUND),
 
     SHIPPING_FEE_ERROR("SHIPPING_FEE_ERROR", "Không thể tính phí vận chuyển từ GHTK, vui lòng thử lại",
             HttpStatus.BAD_GATEWAY),
@@ -46,6 +48,7 @@ public enum ErrorCode {
     CONVERSATION_NOT_FOUND("CONVERSATION_NOT_FOUND", "Không tìm thấy cuộc hội thoại", HttpStatus.NOT_FOUND),
     CONVERSATION_CLOSED("CONVERSATION_CLOSED", "Cuộc hội thoại đã đóng", HttpStatus.BAD_REQUEST),
     TICKET_NOT_FOUND("TICKET_NOT_FOUND", "Không tìm thấy yêu cầu hỗ trợ", HttpStatus.NOT_FOUND);
+
 
     private final String code;
     private final String message;
