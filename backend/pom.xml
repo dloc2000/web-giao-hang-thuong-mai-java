@@ -55,12 +55,6 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
 
-        <!-- JavaMail SMTP for async transactional notifications -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
-        </dependency>
-
         <!-- Jakarta Bean Validation + Hibernate Validator -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

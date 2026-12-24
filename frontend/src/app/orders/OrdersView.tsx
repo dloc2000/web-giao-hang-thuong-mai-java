@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, MessageSquarePlus, PackageCheck, QrCode } from "lucide-react";
+import { Eye, MessageSquarePlus, PackageCheck, QrCode, Store, User } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import {
@@ -155,13 +155,30 @@ export function OrdersView() {
           <Breadcrumb
             items={[
               { label: "Cửa hàng", href: "/" },
+              { label: "Hồ sơ", href: "/profile" },
               { label: "Đơn hàng của tôi" },
             ]}
           />
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-ink">Đơn hàng của tôi</h1>
-          <p className="text-sm text-ink-secondary">
-            Theo dõi các đơn hàng đã tạo từ giỏ hàng.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-[-0.02em] text-ink">Đơn hàng của tôi</h1>
+              <p className="mt-1 text-sm text-ink-secondary">
+                Theo dõi các đơn hàng đã tạo từ giỏ hàng.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/profile">
+                <Button variant="outline" size="sm" leftIcon={<User className="h-3.5 w-3.5" />}>
+                  Về hồ sơ
+                </Button>
+              </Link>
+              <Link href="/">
+                <Button variant="secondary" size="sm" leftIcon={<Store className="h-3.5 w-3.5" />}>
+                  Về cửa hàng
+                </Button>
+              </Link>
+            </div>
+          </div>
         </div>
 
         {error && (

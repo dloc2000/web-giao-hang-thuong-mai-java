@@ -268,7 +268,7 @@ export interface PaymentResponse {
 
 export interface ShippingFeeRequest {
   province: string;
-  district: string;
+  district?: string;
   ward?: string;
   address?: string;
   weightGrams?: number;

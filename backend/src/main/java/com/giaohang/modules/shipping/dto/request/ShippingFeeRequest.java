@@ -14,7 +14,6 @@ public record ShippingFeeRequest(
         @Size(max = 100, message = "Tên Tỉnh/Thành phố tối đa 100 ký tự")
         String province,
 
-        @NotBlank(message = "Quận/Huyện người nhận không được để trống")
         @Size(max = 100, message = "Tên Quận/Huyện tối đa 100 ký tự")
         String district,
 

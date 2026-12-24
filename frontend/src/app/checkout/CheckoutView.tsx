@@ -62,8 +62,7 @@ export function CheckoutView() {
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
-  const [province, setProvince] = useState("TP. Hồ Chí Minh");
-  const [district, setDistrict] = useState("Quận 1");
+  const [province, setProvince] = useState("Hà Nội");
   const [ward, setWard] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [transport, setTransport] = useState<"road" | "fly">("road");
@@ -113,8 +112,8 @@ export function CheckoutView() {
   const handleCalculateShipping = useCallback(async () => {
     const token = getStoredAccessToken();
     if (!token || !cart || cart.items.length === 0) return;
-    if (!province.trim() || !district.trim()) {
-      setQuoteError("Vui lòng nhập Tỉnh/Thành phố và Quận/Huyện để tính phí GHTK.");
+    if (!province.trim()) {
+      setQuoteError("Vui lòng nhập Tỉnh/Thành phố để tính phí GHTK.");
       return;
     }
 
@@ -124,7 +123,6 @@ export function CheckoutView() {
       const res = await calculateCartShippingFee(
         {
           province: province.trim(),
-          district: district.trim(),
           ward: ward.trim() || undefined,
           address: streetAddress.trim() || undefined,
           transport,
@@ -138,15 +136,15 @@ export function CheckoutView() {
     } finally {
       setQuoteLoading(false);
     }
-  }, [cart, district, province, streetAddress, transport, ward]);
+  }, [cart, province, streetAddress, transport, ward]);
 
   useEffect(() => {
-    if (!cart || cart.items.length === 0 || !province.trim() || !district.trim()) return;
+    if (!cart || cart.items.length === 0 || !province.trim()) return;
     const timer = window.setTimeout(() => {
       void handleCalculateShipping();
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [cart, province, district, transport, handleCalculateShipping]);
+  }, [cart, province, ward, transport, handleCalculateShipping]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -156,7 +154,7 @@ export function CheckoutView() {
       return;
     }
 
-    const fullAddress = [streetAddress.trim(), ward.trim(), district.trim(), province.trim()]
+    const fullAddress = [streetAddress.trim(), ward.trim(), province.trim()]
       .filter(Boolean)
       .join(", ");
 
@@ -169,7 +167,6 @@ export function CheckoutView() {
           recipientPhone: recipientPhone.trim(),
           shippingAddress: fullAddress,
           province: province.trim(),
-          district: district.trim(),
           ward: ward.trim() || undefined,
           transport,
           paymentMethod,
@@ -283,7 +280,7 @@ export function CheckoutView() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-ink">
                         Tỉnh / Thành phố *
@@ -293,7 +290,7 @@ export function CheckoutView() {
                         required
                         value={province}
                         onChange={(e) => setProvince(e.target.value)}
-                        placeholder="VD: TP. Hồ Chí Minh"
+                        placeholder="VD: Hà Nội"
                         className="w-full rounded-sm border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-600"
                       />
                       <datalist id="ghtk-provinces">
@@ -304,16 +301,8 @@ export function CheckoutView() {
                     </div>
 
                     <Input
-                      label="Quận / Huyện *"
-                      required
-                      placeholder="VD: Quận 1, Quận Cầu Giấy..."
-                      value={district}
-                      onChange={(e) => setDistrict(e.target.value)}
-                    />
-
-                    <Input
                       label="Phường / Xã"
-                      placeholder="VD: Phường Bến Nghé"
+                      placeholder="VD: Phường Thanh Xuân"
                       value={ward}
                       onChange={(e) => setWard(e.target.value)}
                     />
@@ -322,7 +311,7 @@ export function CheckoutView() {
                   <Input
                     label="Địa chỉ chi tiết (Số nhà, tên đường) *"
                     required
-                    placeholder="Số 123 Nguyễn Huệ"
+                    placeholder="Số 103 Nguyễn Tuân"
                     value={streetAddress}
                     onChange={(e) => setStreetAddress(e.target.value)}
                   />

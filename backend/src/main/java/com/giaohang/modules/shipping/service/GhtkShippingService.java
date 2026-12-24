@@ -59,6 +59,10 @@ public class GhtkShippingService {
         String pickDistrict = firstNonBlank(request.pickDistrict(), properties.pickDistrict(), "Quận Cầu Giấy");
         String pickWard = firstNonBlank(request.pickWard(), properties.pickWard(), null);
         String pickAddress = firstNonBlank(request.pickAddress(), properties.pickAddress(), null);
+        String recipientDistrict = firstNonBlank(request.district(), request.ward(), request.province().trim());
+        String toAreaLabel = (request.ward() != null && !request.ward().isBlank())
+                ? request.ward().trim() + ", " + request.province().trim()
+                : request.province().trim();
         String transport = firstNonBlank(request.transport(), properties.resolvedDefaultTransport(), "road");
         int weightGrams = (request.weightGrams() != null && request.weightGrams() > 0)
                 ? request.weightGrams()
@@ -70,7 +74,7 @@ public class GhtkShippingService {
                 .queryParam("pick_province", pickProvince)
                 .queryParam("pick_district", pickDistrict)
                 .queryParam("province", request.province().trim())
-                .queryParam("district", request.district().trim())
+                .queryParam("district", recipientDistrict)
                 .queryParam("weight", weightGrams)
                 .queryParam("transport", transport);
 
@@ -130,7 +134,7 @@ public class GhtkShippingService {
         if (!detail.delivery()) {
             throw new AppException(
                     ErrorCode.SHIPPING_UNAVAILABLE,
-                    "GHTK hiện chưa hỗ trợ giao hàng đến " + request.district().trim() + ", " + request.province().trim()
+                    "GHTK hiện chưa hỗ trợ giao hàng đến " + toAreaLabel
             );
         }
 
@@ -161,7 +165,7 @@ public class GhtkShippingService {
                 transport,
                 weightGrams,
                 pickDistrict + ", " + pickProvince,
-                request.district().trim() + ", " + request.province().trim()
+                toAreaLabel
         );
     }
 
