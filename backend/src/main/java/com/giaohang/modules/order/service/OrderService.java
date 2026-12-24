@@ -105,11 +105,10 @@ public class OrderService {
 
         BigDecimal shippingFee = BigDecimal.ZERO;
         if (ghtkShippingService != null
-                && request.province() != null && !request.province().isBlank()
-                && request.district() != null && !request.district().isBlank()) {
+                && request.province() != null && !request.province().isBlank()) {
             ShippingFeeResponse feeQuote = ghtkShippingService.calculateFee(new ShippingFeeRequest(
                     request.province().trim(),
-                    request.district().trim(),
+                    request.district() != null && !request.district().isBlank() ? request.district().trim() : null,
                     request.ward(),
                     request.shippingAddress().trim(),
                     Math.max(ITEM_FALLBACK_WEIGHT_GRAMS, totalWeightGrams),
