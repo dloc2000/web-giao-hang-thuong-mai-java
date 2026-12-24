@@ -390,7 +390,7 @@ export function OrdersView() {
         }
       >
         {selectedOrder && (
-          <div className="space-y-4 text-sm">
+          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1 text-sm">
             <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-slate-500">Người nhận</p>
@@ -408,6 +408,15 @@ export function OrdersView() {
                   </Badge>
                 </div>
               </div>
+              {selectedOrder.assignedShipperName && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 sm:col-span-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                    <Truck className="h-3.5 w-3.5" /> Shipper phụ trách
+                  </p>
+                  <p className="mt-1 font-semibold text-slate-900">{selectedOrder.assignedShipperName}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">SĐT: {selectedOrder.assignedShipperPhone || "Chưa cập nhật"}</p>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <p className="flex items-center gap-1.5 text-xs text-slate-500">
                   <Truck className="h-3.5 w-3.5" />
@@ -417,6 +426,9 @@ export function OrdersView() {
                 {selectedOrder.note && (
                   <p className="mt-1 text-xs text-slate-500">Ghi chú: {selectedOrder.note}</p>
                 )}
+              </div>
+              <div className="border-t border-slate-200 pt-3 sm:col-span-2">
+                <OrderJourney order={selectedOrder} />
               </div>
             </div>
 
@@ -528,6 +540,33 @@ export function OrdersView() {
           />
         </form>
       </Modal>
+    </div>
+  );
+}
+
+function OrderJourney({ order }: { order: OrderResponse }) {
+  const isCancelled = order.status === "CANCELLED" || order.status === "RETURNED";
+  const currentStep = STATUS_BADGE[order.status].step;
+  const endLabel = order.status === "RETURNED" ? "Hoàn hàng" : "Đã hủy";
+  const progressWidth = `${Math.max(0, ((currentStep - 1) / (DELIVERY_STEPS.length - 1)) * 75)}%`;
+
+  return (
+    <div aria-label="Hành trình đơn hàng">
+      <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-slate-800">Hành trình đơn hàng</h3><span className="text-[11px] text-slate-500">{formatDateTimeVI(order.updatedAt)}</span></div>
+      {isCancelled ? <ol className="relative grid grid-cols-2 gap-3 pt-1">
+        <span className="absolute left-1/4 right-1/4 top-[14px] h-0.5 bg-red-200" aria-hidden="true" />
+        <li className="relative z-10 flex flex-col items-center text-center"><span className="mb-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="h-3 w-3" /></span><p className="text-[11px] font-semibold text-slate-700">Đặt hàng</p><p className="text-[10px] text-slate-500">{formatDateTimeVI(order.createdAt)}</p></li>
+        <li className="relative z-10 flex flex-col items-center text-center"><span className="mb-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">×</span><p className="text-[11px] font-semibold text-red-700">{endLabel}</p><p className="text-[10px] text-slate-500">Hiện tại</p></li>
+      </ol> : <ol className="relative grid grid-cols-4 gap-1 pt-1">
+        <span className="absolute left-[12.5%] right-[12.5%] top-[14px] h-0.5 bg-slate-200" aria-hidden="true" />
+        {currentStep > 1 && <span className="absolute left-[12.5%] top-[14px] h-0.5 bg-emerald-500" style={{ width: progressWidth }} aria-hidden="true" />}
+        {DELIVERY_STEPS.map((step) => {
+          const complete = currentStep > step.step;
+          const current = currentStep === step.step;
+          return <li key={step.step} className="relative z-10 flex min-w-0 flex-col items-center text-center"><span className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold ${complete ? "border-emerald-600 bg-emerald-600 text-white" : current ? "border-slate-900 bg-white text-slate-900 ring-2 ring-slate-200" : "border-slate-300 bg-white text-slate-400"}`}>{complete ? <Check className="h-3 w-3" /> : step.step}</span><p className={`truncate text-[10px] font-semibold ${complete || current ? "text-slate-700" : "text-slate-400"}`}>{step.label}</p>{step.step === 1 && <p className="truncate text-[9px] text-slate-500">{formatDateTimeVI(order.createdAt)}</p>}</li>;
+        })}
+      </ol>}
+      {order.status === "ON_HOLD" && <p className="mt-2 text-[11px] font-medium text-amber-700">Đơn hàng đang tạm giữ</p>}
     </div>
   );
 }

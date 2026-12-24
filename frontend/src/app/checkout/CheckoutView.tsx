@@ -27,6 +27,7 @@ import { formatCurrencyVND } from "@/lib/format";
 import { checkoutOrder } from "@/lib/order-api";
 import { createPayOsPayment } from "@/lib/payment-api";
 import { calculateCartShippingFee } from "@/lib/shipping-api";
+import { fetchMyDeliveryAddresses, type DeliveryAddress } from "@/lib/delivery-address-api";
 import {
   FALLBACK_PROVINCES_V2,
   loadVietnamProvincesV2,
@@ -43,6 +44,9 @@ export function CheckoutView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
+  const [savedAddresses, setSavedAddresses] = useState<DeliveryAddress[]>([]);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [addressLoadError, setAddressLoadError] = useState<string | null>(null);
 
   // Hành chính 2 cấp (bỏ Quận/Huyện): Tỉnh/Thành phố -> Phường/Xã
   const [provinces, setProvinces] = useState<ProvinceV2Option[]>(FALLBACK_PROVINCES_V2);
@@ -93,7 +97,47 @@ export function CheckoutView() {
     [selectedProvince]
   );
 
+  const applySavedAddress = useCallback((address: DeliveryAddress) => {
+    setSelectedSavedAddressId(address.id);
+    setRecipientName(address.recipientName);
+    setRecipientPhone(address.recipientPhone);
+    setStreetAddress(address.streetAddress);
+  }, []);
+
+  useEffect(() => {
+    const address = savedAddresses.find((item) => item.id === selectedSavedAddressId);
+    if (!address) return;
+    const normalizeLocation = (value: string) => value.trim().toLocaleLowerCase("vi-VN")
+      .replace(/^(thành phố|tỉnh|tp\.?|city)\s*/i, "").trim();
+    const province = provinces.find((item) => normalizeLocation(item.name) === normalizeLocation(address.province));
+    if (province) {
+      setSelectedProvinceCode(province.code);
+      const ward = province.wards.find((item) => normalizeLocation(item.name) === normalizeLocation(address.ward));
+      setSelectedWardName(ward?.name ?? address.ward);
+    }
+  }, [provinces, savedAddresses, selectedSavedAddressId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!getStoredAccessToken()) {
+      setSavedAddresses([]);
+      return () => { active = false; };
+    }
+    setAddressLoadError(null);
+    void fetchMyDeliveryAddresses().then((response) => {
+      if (!active) return;
+      const list = response.data ?? [];
+      setSavedAddresses(list);
+      const defaultAddress = list.find((address) => address.defaultAddress);
+      if (defaultAddress) applySavedAddress(defaultAddress);
+    }).catch((err) => {
+      if (active) setAddressLoadError(extractApiErrorMessage(err, "Không thể tải sổ địa chỉ"));
+    });
+    return () => { active = false; };
+  }, [applySavedAddress, authVersion]);
+
   function handleProvinceChange(nextCode: number) {
+    setSelectedSavedAddressId("");
     setSelectedProvinceCode(nextCode);
     const nextProv = provinces.find((p) => p.code === nextCode);
     setSelectedWardName(nextProv?.wards[0]?.name ?? "");
@@ -330,6 +374,23 @@ export function CheckoutView() {
                 </div>
 
                 <div className="space-y-4 p-6">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-slate-700">Chọn từ sổ địa chỉ</p>
+                    {addressLoadError && <p className="text-xs text-amber-700">{addressLoadError}</p>}
+                    {savedAddresses.length > 0 ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {savedAddresses.map((address) => {
+                          const selected = selectedSavedAddressId === address.id;
+                          return <button key={address.id} type="button" onClick={() => applySavedAddress(address)} className={`rounded-xl border p-3 text-left transition ${selected ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-400"}`}>
+                            <span className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-slate-900">{address.label || "Địa chỉ giao hàng"}</span>{address.defaultAddress && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Mặc định</span>}</span>
+                            <span className="mt-1 block text-xs font-medium text-slate-700">{address.recipientName} · {address.recipientPhone}</span>
+                            <span className="mt-1 block text-xs leading-5 text-slate-500">{address.streetAddress}, {address.ward}, {address.province}</span>
+                          </button>;
+                        })}
+                      </div>
+                    ) : !addressLoadError ? <p className="text-xs text-slate-500">Bạn chưa lưu địa chỉ nào. Có thể nhập địa chỉ bên dưới hoặc thêm tại <Link href="/profile" className="font-semibold text-slate-900 underline">Hồ sơ</Link>.</p> : null}
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
@@ -340,7 +401,7 @@ export function CheckoutView() {
                         type="text"
                         required
                         value={recipientName}
-                        onChange={(e) => setRecipientName(e.target.value)}
+                        onChange={(e) => { setSelectedSavedAddressId(""); setRecipientName(e.target.value); }}
                         placeholder="Nguyễn Văn A"
                         className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
                       />
@@ -352,7 +413,7 @@ export function CheckoutView() {
                         type="tel"
                         required
                         value={recipientPhone}
-                        onChange={(e) => setRecipientPhone(e.target.value)}
+                        onChange={(e) => { setSelectedSavedAddressId(""); setRecipientPhone(e.target.value); }}
                         placeholder="0901 234 567"
                         className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
                       />
@@ -386,7 +447,7 @@ export function CheckoutView() {
                       <select
                         required
                         value={selectedWardName}
-                        onChange={(e) => setSelectedWardName(e.target.value)}
+                        onChange={(e) => { setSelectedSavedAddressId(""); setSelectedWardName(e.target.value); }}
                         disabled={availableWards.length === 0}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white disabled:opacity-60"
                       >
@@ -407,7 +468,7 @@ export function CheckoutView() {
                       type="text"
                       required
                       value={streetAddress}
-                      onChange={(e) => setStreetAddress(e.target.value)}
+                      onChange={(e) => { setSelectedSavedAddressId(""); setStreetAddress(e.target.value); }}
                       placeholder="VD: Số 103 Nguyễn Tuân, Tòa nhà..."
                       className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
                     />

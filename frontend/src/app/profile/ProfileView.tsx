@@ -24,6 +24,8 @@ import {
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Badge, Input } from "@/components/ui";
 import { extractApiErrorMessage, getStoredUser, updateProfileApi } from "@/lib/auth";
+import { createMyDeliveryAddress, deleteMyDeliveryAddress, fetchMyDeliveryAddresses, setMyDefaultDeliveryAddress, updateMyDeliveryAddress, type DeliveryAddress } from "@/lib/delivery-address-api";
+import { FALLBACK_PROVINCES_V2, loadVietnamProvincesV2, type ProvinceV2Option } from "@/lib/vietnam-locations";
 import type { UserResponse } from "@/types/api";
 
 function initials(fullName: string) {
@@ -41,8 +43,6 @@ function formatJoinDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" }).format(date);
 }
 
-type Address = { id: string; label: string; recipient: string; phone: string; detail: string; isDefault: boolean };
-
 export function ProfileView() {
   const [user, setUser] = useState<UserResponse | null>(null);
   const [ready, setReady] = useState(false);
@@ -52,21 +52,44 @@ export function ProfileView() {
   const [saving, setSaving] = useState(false);
   const [formMessage, setFormMessage] = useState("");
   const [formError, setFormError] = useState("");
-  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([]);
+  const [provinces, setProvinces] = useState<ProvinceV2Option[]>(FALLBACK_PROVINCES_V2);
+  const [selectedProvinceCode, setSelectedProvinceCode] = useState<number>(FALLBACK_PROVINCES_V2[0]?.code ?? 0);
+  const [selectedWardName, setSelectedWardName] = useState(FALLBACK_PROVINCES_V2[0]?.wards[0]?.name ?? "");
   const [addressFormOpen, setAddressFormOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [addressLabel, setAddressLabel] = useState("");
   const [addressRecipient, setAddressRecipient] = useState("");
   const [addressPhone, setAddressPhone] = useState("");
   const [addressDetail, setAddressDetail] = useState("");
+  const [addressLoading, setAddressLoading] = useState(true);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressError, setAddressError] = useState("");
+
+  const selectedProvince = provinces.find((province) => province.code === selectedProvinceCode) ?? provinces[0];
+
+  async function loadAddresses() {
+    setAddressLoading(true);
+    setAddressError("");
+    try {
+      const response = await fetchMyDeliveryAddresses();
+      setAddresses(response.data ?? []);
+    } catch (error) {
+      setAddressError(extractApiErrorMessage(error, "Không thể tải sổ địa chỉ."));
+    } finally {
+      setAddressLoading(false);
+    }
+  }
 
   useEffect(() => {
     setUser(getStoredUser());
-    const demoUser = getStoredUser();
-    setAddresses([
-      { id: "mock-home", label: "Nhà riêng", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "Số 103 Nguyễn Tuân, Phường Thanh Xuân, Hà Nội", isDefault: true },
-      { id: "mock-office", label: "Công ty", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "Số 1 Duy Tân, Phường Dịch Vọng, Hà Nội", isDefault: false },
-    ]);
+    void loadAddresses();
+    void loadVietnamProvincesV2().then((list) => {
+      if (list.length === 0) return;
+      setProvinces(list);
+      setSelectedProvinceCode(list[0].code);
+      setSelectedWardName(list[0].wards[0]?.name ?? "");
+    });
     setReady(true);
   }, []);
 
@@ -90,31 +113,68 @@ export function ProfileView() {
     }
   }
 
-  function openAddressForm(address?: Address) {
+  function openAddressForm(address?: DeliveryAddress) {
     setEditingAddressId(address?.id ?? null);
     setAddressLabel(address?.label ?? "");
-    setAddressRecipient(address?.recipient ?? user?.fullName ?? "");
-    setAddressPhone(address?.phone ?? user?.phone ?? "");
-    setAddressDetail(address?.detail ?? "");
+    setAddressRecipient(address?.recipientName ?? user?.fullName ?? "");
+    setAddressPhone(address?.recipientPhone ?? user?.phone ?? "");
+    setAddressDetail(address?.streetAddress ?? "");
+    const province = provinces.find((item) => item.name === address?.province) ?? provinces[0];
+    if (province) {
+      setSelectedProvinceCode(province.code);
+      setSelectedWardName(province.wards.some((ward) => ward.name === address?.ward)
+        ? address!.ward : province.wards[0]?.name ?? "");
+    }
+    setAddressError("");
     setAddressFormOpen(true);
   }
 
-  function saveAddress(event: FormEvent<HTMLFormElement>) {
+  async function saveAddress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const address: Address = {
-      id: editingAddressId ?? crypto.randomUUID(), label: addressLabel.trim(), recipient: addressRecipient.trim(),
-      phone: addressPhone.trim(), detail: addressDetail.trim(), isDefault: editingAddressId
-        ? addresses.find((item) => item.id === editingAddressId)?.isDefault ?? addresses.length === 0
-        : addresses.length === 0,
+    if (!selectedProvince || !selectedWardName) {
+      setAddressError("Vui lòng chọn thành phố và phường/xã.");
+      return;
+    }
+    setAddressSaving(true);
+    setAddressError("");
+    const existing = addresses.find((item) => item.id === editingAddressId);
+    const input = {
+      label: addressLabel.trim(),
+      recipientName: addressRecipient.trim(),
+      recipientPhone: addressPhone.trim(),
+      province: selectedProvince.name,
+      ward: selectedWardName,
+      streetAddress: addressDetail.trim(),
+      defaultAddress: existing?.defaultAddress ?? addresses.length === 0,
     };
-    setAddresses((current) => editingAddressId
-      ? current.map((item) => item.id === editingAddressId ? address : item)
-      : [...current, address]);
-    setAddressFormOpen(false);
+    try {
+      if (editingAddressId) await updateMyDeliveryAddress(editingAddressId, input);
+      else await createMyDeliveryAddress(input);
+      await loadAddresses();
+      setAddressFormOpen(false);
+    } catch (error) {
+      setAddressError(extractApiErrorMessage(error, "Không thể lưu địa chỉ."));
+    } finally {
+      setAddressSaving(false);
+    }
   }
 
-  function setDefaultAddress(id: string) {
-    setAddresses((current) => current.map((address) => ({ ...address, isDefault: address.id === id })));
+  async function setDefaultAddress(id: string) {
+    try {
+      await setMyDefaultDeliveryAddress(id);
+      await loadAddresses();
+    } catch (error) {
+      setAddressError(extractApiErrorMessage(error, "Could not change the default address."));
+    }
+  }
+
+  async function removeAddress(id: string) {
+    try {
+      await deleteMyDeliveryAddress(id);
+      await loadAddresses();
+    } catch (error) {
+      setAddressError(extractApiErrorMessage(error, "Không thể xóa địa chỉ."));
+    }
   }
 
   return (
@@ -251,24 +311,27 @@ export function ProfileView() {
             </div>
               <section className="mt-2.5 rounded-[20px] border border-[#dce5de] bg-white p-5 shadow-[0_8px_24px_-20px_rgba(18,49,34,0.36)] sm:p-7" aria-labelledby="address-book-title">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e8ede9] pb-5">
-                  <div><h2 id="address-book-title" className="text-lg font-semibold text-[#153c2a]">Sổ địa chỉ giao hàng</h2></div>
+                  <div><h2 id="address-book-title" className="text-lg font-semibold text-[#153c2a]">Sổ địa chỉ giao hàng</h2><p className="mt-1 text-sm text-ink-muted">Chọn thành phố, phường/xã và nhập địa chỉ cụ thể.</p></div>
                   <button type="button" onClick={() => openAddressForm()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"><Plus className="h-4 w-4" />Thêm địa chỉ</button>
                 </div>
-                <div className="mt-5 grid gap-3">
+                {addressError && <p className="mt-4 rounded-xl border border-danger-border bg-danger-bg px-3.5 py-3 text-sm text-danger" role="alert">{addressError}</p>}
+                {addressLoading ? <p className="py-6 text-sm text-ink-muted">Đang tải địa chỉ...</p> : addresses.length === 0 ? <p className="py-6 text-sm text-ink-muted">Bạn chưa lưu địa chỉ giao hàng nào.</p> : <div className="mt-5 grid gap-3">
                   {addresses.map((address) => <article key={address.id} className="rounded-xl border border-[#e2eae4] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex gap-3"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" /><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-ink">{address.label}</h3>{address.isDefault && <Badge variant="success">Mặc định</Badge>}</div><p className="mt-2 text-sm font-medium text-ink">{address.recipient} · {address.phone}</p><p className="mt-1 text-sm leading-5 text-ink-secondary">{address.detail}</p></div></div>
-                      <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => setDefaultAddress(address.id)} disabled={address.isDefault} aria-label="Đặt làm mặc định" title="Đặt làm mặc định" className="rounded-lg p-2 text-brand-700 hover:bg-[#f1f7f2] disabled:opacity-40"><Star className="h-4 w-4" /></button><button type="button" onClick={() => openAddressForm(address)} aria-label="Sửa địa chỉ" title="Sửa địa chỉ" className="rounded-lg p-2 text-ink-secondary hover:bg-[#f1f7f2]"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => setAddresses((current) => current.filter((item) => item.id !== address.id))} aria-label="Xóa địa chỉ" title="Xóa địa chỉ" className="rounded-lg p-2 text-danger hover:bg-danger-bg"><Trash2 className="h-4 w-4" /></button></div>
+                      <div className="flex gap-3"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" /><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-ink">{address.label}</h3>{address.defaultAddress && <Badge variant="success">Mặc định</Badge>}</div><p className="mt-2 text-sm font-medium text-ink">{address.recipientName} - {address.recipientPhone}</p><p className="mt-1 text-sm leading-5 text-ink-secondary">{address.streetAddress}, {address.ward}, {address.province}</p></div></div>
+                      <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => void setDefaultAddress(address.id)} disabled={address.defaultAddress} aria-label="Set as default" title="Set as default" className="rounded-lg p-2 text-brand-700 hover:bg-[#f1f7f2] disabled:opacity-40"><Star className="h-4 w-4" /></button><button type="button" onClick={() => openAddressForm(address)} aria-label="Sửa địa chỉ" title="Sửa địa chỉ" className="rounded-lg p-2 text-ink-secondary hover:bg-[#f1f7f2]"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => void removeAddress(address.id)} aria-label="Xóa địa chỉ" title="Xóa địa chỉ" className="rounded-lg p-2 text-danger hover:bg-danger-bg"><Trash2 className="h-4 w-4" /></button></div>
                     </div>
                   </article>)}
-                </div>
+                </div>}
                 {addressFormOpen && <form onSubmit={saveAddress} className="mt-5 grid gap-4 rounded-xl bg-[#f6f9f6] p-4 sm:grid-cols-2">
                   <h3 className="font-semibold text-[#153c2a] sm:col-span-2">{editingAddressId ? "Sửa địa chỉ" : "Thêm địa chỉ mới"}</h3>
-                  <Input label="Tên gợi nhớ" placeholder="Nhà riêng, công ty..." required maxLength={40} value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} />
+                  <Input label={"T\u00ean g\u1ee3i nh\u1edb"} placeholder={"Nh\u00e0 ri\u00eang, c\u00f4ng ty..."} maxLength={50} value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} />
                   <Input label="Người nhận" required maxLength={100} value={addressRecipient} onChange={(event) => setAddressRecipient(event.target.value)} />
                   <Input label="Số điện thoại" type="tel" required maxLength={20} value={addressPhone} onChange={(event) => setAddressPhone(event.target.value)} />
-                  <Input label="Địa chỉ chi tiết" required maxLength={500} value={addressDetail} onChange={(event) => setAddressDetail(event.target.value)} />
-                  <div className="flex gap-2 sm:col-span-2"><button className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white">Lưu địa chỉ</button><button type="button" onClick={() => setAddressFormOpen(false)} className="rounded-lg border border-[#cddbd0] px-4 py-2 text-sm font-semibold text-ink-secondary">Hủy</button></div>
+                  <label className="grid gap-1.5 text-sm font-medium text-ink"><span>Th&#224;nh ph&#7889; / T&#7881;nh <span className="text-red-600">*</span></span><select required value={selectedProvinceCode} onChange={(event) => { const next = provinces.find((province) => province.code === Number(event.target.value)); setSelectedProvinceCode(Number(event.target.value)); setSelectedWardName(next?.wards[0]?.name ?? ""); }} className="min-h-10 rounded-lg border border-[#cddbd0] bg-white px-3 text-sm"><option value="" disabled>Ch&#7885;n th&#224;nh ph&#7889; / t&#7881;nh</option>{provinces.map((province) => <option key={province.code} value={province.code}>{province.name}</option>)}</select></label>
+                  <label className="grid gap-1.5 text-sm font-medium text-ink"><span>Ph&#432;&#7901;ng / X&#227; <span className="text-red-600">*</span></span><select required value={selectedWardName} onChange={(event) => setSelectedWardName(event.target.value)} className="min-h-10 rounded-lg border border-[#cddbd0] bg-white px-3 text-sm">{(selectedProvince?.wards ?? []).map((ward) => <option key={ward.code} value={ward.name}>{ward.name}</option>)}</select></label>
+                  <div className="sm:col-span-2"><Input label="Địa chỉ cụ thể (số nhà, tên đường)" placeholder="Ví dụ: Số 103 Nguyễn Tuân, tòa nhà..." required maxLength={255} value={addressDetail} onChange={(event) => setAddressDetail(event.target.value)} /></div>
+                  <div className="flex gap-2 sm:col-span-2"><button disabled={addressSaving} className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{addressSaving ? "Đang lưu..." : "Lưu địa chỉ"}</button><button type="button" onClick={() => { setAddressFormOpen(false); setAddressError(""); }} className="rounded-lg border border-[#cddbd0] px-4 py-2 text-sm font-semibold text-ink-secondary">Hủy</button></div>
                 </form>}
               </section>
           </>

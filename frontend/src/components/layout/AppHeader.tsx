@@ -186,6 +186,18 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
                       Đơn hàng của tôi
                     </Link>
 
+                    {user.role === "SHIPPER" && (
+                      <Link
+                        href="/shipper/orders"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-brand-50 hover:text-brand-800 transition-colors"
+                      >
+                        <Truck className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                        Lịch sử giao hàng
+                      </Link>
+                    )}
+
                     <Link
                       href="/tickets"
                       role="menuitem"

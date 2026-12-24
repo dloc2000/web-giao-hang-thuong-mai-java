@@ -40,6 +40,7 @@ public class DevDataSeeder implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         User admin = seedAdminUser();
+        seedShipperUser();
         seedCatalog(admin);
     }
 
@@ -54,6 +55,21 @@ public class DevDataSeeder implements CommandLineRunner {
                     .active(true)
                     .build());
             log.info("Seeded default dev admin account: admin@giaohang.vn / Admin@123");
+            return created;
+        });
+    }
+
+    private User seedShipperUser() {
+        return userRepository.findByEmail("shipper@giaohang.vn").orElseGet(() -> {
+            User created = userRepository.save(User.builder()
+                    .fullName("Nhân viên giao hàng mẫu")
+                    .email("shipper@giaohang.vn")
+                    .password(passwordEncoder.encode("Shipper@123"))
+                    .phone("0909000222")
+                    .role(Role.SHIPPER)
+                    .active(true)
+                    .build());
+            log.info("Seeded default dev shipper account: shipper@giaohang.vn / Shipper@123");
             return created;
         });
     }

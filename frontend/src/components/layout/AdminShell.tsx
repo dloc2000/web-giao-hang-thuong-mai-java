@@ -10,9 +10,11 @@ import {
   Lock,
   MessageSquare,
   Package,
+  ClipboardList,
   Tags,
   TicketCheck,
   Truck,
+  Users,
 } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button, Card, CardContent } from "@/components/ui";
@@ -24,6 +26,8 @@ const SIDEBAR_ITEMS = [
   { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Quản lý sản phẩm", icon: Package, exact: false },
   { href: "/admin/categories", label: "Quản lý danh mục", icon: Tags, exact: false },
+  { href: "/admin/users", label: "Quản lý người dùng", icon: Users, exact: false },
+  { href: "/admin/orders", label: "Quản lý đơn hàng", icon: ClipboardList, exact: false },
   { href: "/admin/support", label: "Hỗ trợ chat", icon: MessageSquare, exact: false },
   { href: "/admin/tickets", label: "Ticket / Khiếu nại", icon: TicketCheck, exact: false },
   { href: "/ui-kit", label: "UI Kit", icon: Layers, exact: false },

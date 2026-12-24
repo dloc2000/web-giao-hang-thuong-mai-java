@@ -19,4 +19,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     @EntityGraph(attributePaths = {"items", "items.product"})
     Page<Order> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"items", "items.product", "user", "assignedShipper"})
+    Page<Order> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"items", "items.product", "user", "assignedShipper"})
+    Page<Order> findByAssignedShipperIdOrderByCreatedAtDesc(UUID assignedShipperId, Pageable pageable);
 }

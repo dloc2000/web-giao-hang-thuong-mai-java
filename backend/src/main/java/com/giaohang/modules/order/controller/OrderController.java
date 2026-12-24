@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import com.giaohang.modules.order.dto.request.AssignShipperRequest;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -61,11 +62,30 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('ADMIN', 'SHIPPER')")
     public ApiResponse<OrderResponse> updateOrderStatus(
             @PathVariable UUID orderId,
-            @Valid @RequestBody UpdateOrderStatusRequest request
+            @Valid @RequestBody UpdateOrderStatusRequest request,
+            Authentication authentication
     ) {
         return ApiResponse.ok(
                 "Cập nhật trạng thái đơn hàng thành công",
-                orderService.updateOrderStatus(orderId, request.status())
+                orderService.updateOrderStatus(authentication.getName(), orderId, request.status())
         );
+    }
+
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<PageResponse<OrderResponse>> getAdminOrders(@PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(orderService.getAdminOrders(pageable));
+    }
+
+    @GetMapping("/shipper/me")
+    @PreAuthorize("hasRole('SHIPPER')")
+    public ApiResponse<PageResponse<OrderResponse>> getShipperOrders(Authentication authentication, @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(orderService.getShipperOrders(authentication.getName(), pageable));
+    }
+
+    @PatchMapping("/{orderId}/shipper")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<OrderResponse> assignShipper(@PathVariable UUID orderId, @Valid @RequestBody AssignShipperRequest request) {
+        return ApiResponse.ok("Đã gán shipper cho đơn hàng", orderService.assignShipper(orderId, request.shipperId()));
     }
 }
