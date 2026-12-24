@@ -11,7 +11,9 @@ import {
   Package,
   PackageCheck,
   QrCode,
+  Store,
   Truck,
+  User,
 } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
@@ -19,6 +21,7 @@ import {
   Alert,
   Badge,
   type BadgeVariant,
+  Breadcrumb,
   Button,
   EmptyState,
   Input,
@@ -165,20 +168,36 @@ export function OrdersView() {
       <AppHeader onAuthChange={() => setAuthVersion((v) => v + 1)} />
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Đơn hàng & Tiến độ giao hàng
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Theo dõi trạng thái vận chuyển GHTK, thanh toán VietQR và lịch sử mua sắm của bạn.
-            </p>
+        <div className="space-y-2">
+          <Breadcrumb
+            items={[
+              { label: "Cửa hàng", href: "/" },
+              { label: "Hồ sơ", href: "/profile" },
+              { label: "Đơn hàng của tôi" },
+            ]}
+          />
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Đơn hàng & Tiến độ giao hàng
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Theo dõi trạng thái vận chuyển GHTK, thanh toán VietQR và lịch sử mua sắm của bạn.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/profile">
+                <Button variant="outline" size="sm" leftIcon={<User className="h-3.5 w-3.5" />}>
+                  Về hồ sơ
+                </Button>
+              </Link>
+              <Link href="/">
+                <Button variant="secondary" size="sm" leftIcon={<Store className="h-3.5 w-3.5" />}>
+                  Về cửa hàng
+                </Button>
+              </Link>
+            </div>
           </div>
-          <Link href="/">
-            <Button variant="outline" size="sm">
-              Tiếp tục mua sắm
-            </Button>
-          </Link>
         </div>
 
         {error && (

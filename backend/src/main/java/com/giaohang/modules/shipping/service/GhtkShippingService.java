@@ -59,6 +59,10 @@ public class GhtkShippingService {
         String pickDistrict = firstNonBlank(request.pickDistrict(), properties.pickDistrict(), "Quận Cầu Giấy");
         String pickWard = firstNonBlank(request.pickWard(), properties.pickWard(), null);
         String pickAddress = firstNonBlank(request.pickAddress(), properties.pickAddress(), null);
+        String recipientDistrict = firstNonBlank(request.district(), request.ward(), request.province().trim());
+        String toAreaLabel = (request.ward() != null && !request.ward().isBlank())
+                ? request.ward().trim() + ", " + request.province().trim()
+                : request.province().trim();
         String transport = firstNonBlank(request.transport(), properties.resolvedDefaultTransport(), "road");
         int weightGrams = (request.weightGrams() != null && request.weightGrams() > 0)
                 ? request.weightGrams()
@@ -66,28 +70,27 @@ public class GhtkShippingService {
 
         GhtkFeeApiResponse apiResponse = callGhtkFeeApi(
                 pickProvince, pickDistrict, pickWard, pickAddress,
-                request.province().trim(), request.district().trim(),
+                request.province().trim(), recipientDistrict,
                 request.ward(), request.address(),
                 weightGrams, request.value(), transport, request.deliverOption(), request.tags()
         );
 
-        // Nếu GHTK không khớp tên Phường/Xã nội bộ (trả delivery=false dù tỉnh/quận hợp lệ),
-        // tự động gọi lại theo cấp Tỉnh/Thành phố + Quận/Huyện.
+        // Nếu GHTK không khớp tên Phường/Xã nội bộ (trả delivery=false dù tỉnh hợp lệ),
+        // tự động gọi lại ở cấp Tỉnh/Thành phố (bỏ ward/address chi tiết).
         boolean hasSubLocation = (request.ward() != null && !request.ward().isBlank())
                 || (request.address() != null && !request.address().isBlank());
         if (hasSubLocation && apiResponse != null && apiResponse.success()
                 && apiResponse.fee() != null && !apiResponse.fee().delivery()) {
-            log.info("GHTK returned delivery=false with ward/address for {}, {}. Retrying at district level.",
-                    request.district(), request.province());
-            GhtkFeeApiResponse districtLevelResponse = callGhtkFeeApi(
+            log.info("GHTK returned delivery=false with ward/address for {}. Retrying at province level.", toAreaLabel);
+            GhtkFeeApiResponse fallbackResponse = callGhtkFeeApi(
                     pickProvince, pickDistrict, pickWard, pickAddress,
-                    request.province().trim(), request.district().trim(),
+                    request.province().trim(), request.province().trim(),
                     null, null,
                     weightGrams, request.value(), transport, request.deliverOption(), request.tags()
             );
-            if (districtLevelResponse != null && districtLevelResponse.success()
-                    && districtLevelResponse.fee() != null && districtLevelResponse.fee().delivery()) {
-                apiResponse = districtLevelResponse;
+            if (fallbackResponse != null && fallbackResponse.success()
+                    && fallbackResponse.fee() != null && fallbackResponse.fee().delivery()) {
+                apiResponse = fallbackResponse;
             }
         }
 
@@ -102,7 +105,7 @@ public class GhtkShippingService {
         if (!detail.delivery()) {
             throw new AppException(
                     ErrorCode.SHIPPING_UNAVAILABLE,
-                    "GHTK hiện chưa hỗ trợ giao hàng đến " + request.district().trim() + ", " + request.province().trim()
+                    "GHTK hiện chưa hỗ trợ giao hàng đến " + toAreaLabel
             );
         }
 
@@ -133,7 +136,7 @@ public class GhtkShippingService {
                 transport,
                 weightGrams,
                 pickDistrict + ", " + pickProvince,
-                request.district().trim() + ", " + request.province().trim()
+                toAreaLabel
         );
     }
 

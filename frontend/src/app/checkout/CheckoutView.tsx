@@ -28,12 +28,10 @@ import { checkoutOrder } from "@/lib/order-api";
 import { createPayOsPayment } from "@/lib/payment-api";
 import { calculateCartShippingFee } from "@/lib/shipping-api";
 import {
-  FALLBACK_PROVINCES,
-  loadVietnamProvinces,
-  loadWardsByDistrictCode,
+  FALLBACK_PROVINCES_V2,
+  loadVietnamProvincesV2,
   normalizeProvinceForGhtk,
-  type ProvinceOption,
-  type WardOption,
+  type ProvinceV2Option,
 } from "@/lib/vietnam-locations";
 import type { CartResponse, PaymentMethod, PaymentResponse, ShippingFeeResponse } from "@/types/api";
 
@@ -46,13 +44,12 @@ export function CheckoutView() {
   const [error, setError] = useState<string | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
 
-  // Administrative cascading selects
-  const [provinces, setProvinces] = useState<ProvinceOption[]>(FALLBACK_PROVINCES);
-  const [selectedProvinceCode, setSelectedProvinceCode] = useState<number>(79); // TP. Hồ Chí Minh
-  const [selectedDistrictCode, setSelectedDistrictCode] = useState<number>(760); // Quận 1
-  const [wards, setWards] = useState<WardOption[]>([]);
-  const [selectedWardName, setSelectedWardName] = useState<string>("");
-  const [loadingWards, setLoadingWards] = useState(false);
+  // Hành chính 2 cấp (bỏ Quận/Huyện): Tỉnh/Thành phố -> Phường/Xã
+  const [provinces, setProvinces] = useState<ProvinceV2Option[]>(FALLBACK_PROVINCES_V2);
+  const [selectedProvinceCode, setSelectedProvinceCode] = useState<number>(1); // Hà Nội
+  const [selectedWardName, setSelectedWardName] = useState<string>(
+    FALLBACK_PROVINCES_V2[0].wards[0]?.name ?? ""
+  );
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
@@ -69,21 +66,15 @@ export function CheckoutView() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Load 63 Vietnam provinces & districts
   useEffect(() => {
     let active = true;
-    void loadVietnamProvinces().then((list) => {
+    void loadVietnamProvincesV2().then((list) => {
       if (!active || list.length === 0) return;
       setProvinces(list);
       const foundProv = list.find((p) => p.code === selectedProvinceCode) ?? list[0];
       if (foundProv) {
         setSelectedProvinceCode(foundProv.code);
-        const foundDist =
-          foundProv.districts.find((d) => d.code === selectedDistrictCode) ??
-          foundProv.districts[0];
-        if (foundDist) {
-          setSelectedDistrictCode(foundDist.code);
-        }
+        setSelectedWardName(foundProv.wards[0]?.name ?? "");
       }
     });
     return () => {
@@ -97,49 +88,15 @@ export function CheckoutView() {
     [provinces, selectedProvinceCode]
   );
 
-  const availableDistricts = useMemo(
-    () => selectedProvince?.districts ?? [],
+  const availableWards = useMemo(
+    () => selectedProvince?.wards ?? [],
     [selectedProvince]
   );
 
-  const selectedDistrict = useMemo(
-    () => availableDistricts.find((d) => d.code === selectedDistrictCode) ?? availableDistricts[0] ?? null,
-    [availableDistricts, selectedDistrictCode]
-  );
-
-  // Load wards when district changes
-  useEffect(() => {
-    if (!selectedDistrict) {
-      setWards([]);
-      setSelectedWardName("");
-      return;
-    }
-    let active = true;
-    setLoadingWards(true);
-    setSelectedWardName("");
-    void loadWardsByDistrictCode(selectedDistrict.code)
-      .then((list) => {
-        if (!active) return;
-        setWards(list);
-        if (list.length > 0) {
-          setSelectedWardName(list[0].name);
-        }
-      })
-      .finally(() => {
-        if (active) setLoadingWards(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedDistrict]);
-
-  function handleProvinceChange(nextProvinceCode: number) {
-    setSelectedProvinceCode(nextProvinceCode);
-    const nextProv = provinces.find((p) => p.code === nextProvinceCode);
-    const firstDist = nextProv?.districts[0];
-    setSelectedDistrictCode(firstDist ? firstDist.code : 0);
-    setWards([]);
-    setSelectedWardName("");
+  function handleProvinceChange(nextCode: number) {
+    setSelectedProvinceCode(nextCode);
+    const nextProv = provinces.find((p) => p.code === nextCode);
+    setSelectedWardName(nextProv?.wards[0]?.name ?? "");
   }
 
   const loadCart = useCallback(async () => {
@@ -176,8 +133,7 @@ export function CheckoutView() {
 
   const handleCalculateShipping = useCallback(async () => {
     const token = getStoredAccessToken();
-    if (!token || !cart || cart.items.length === 0) return;
-    if (!selectedProvince || !selectedDistrict) return;
+    if (!token || !cart || cart.items.length === 0 || !selectedProvince) return;
 
     setQuoteLoading(true);
     setQuoteError(null);
@@ -185,7 +141,7 @@ export function CheckoutView() {
       const res = await calculateCartShippingFee(
         {
           province: normalizeProvinceForGhtk(selectedProvince.name),
-          district: selectedDistrict.name,
+          ward: selectedWardName || undefined,
           transport,
         },
         token
@@ -197,15 +153,15 @@ export function CheckoutView() {
     } finally {
       setQuoteLoading(false);
     }
-  }, [cart, selectedProvince, selectedDistrict, selectedWardName, streetAddress, transport]);
+  }, [cart, selectedProvince, selectedWardName, transport]);
 
   useEffect(() => {
-    if (!cart || cart.items.length === 0 || !selectedProvince || !selectedDistrict) return;
+    if (!cart || cart.items.length === 0 || !selectedProvince) return;
     const timer = window.setTimeout(() => {
       void handleCalculateShipping();
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [cart, selectedProvince, selectedDistrict, transport, handleCalculateShipping]);
+  }, [cart, selectedProvince, selectedWardName, transport, handleCalculateShipping]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -214,8 +170,8 @@ export function CheckoutView() {
       setSubmitError("Vui lòng đăng nhập để đặt hàng.");
       return;
     }
-    if (!selectedProvince || !selectedDistrict) {
-      setSubmitError("Vui lòng chọn đầy đủ Tỉnh/Thành phố và Quận/Huyện.");
+    if (!selectedProvince) {
+      setSubmitError("Vui lòng chọn Tỉnh/Thành phố.");
       return;
     }
 
@@ -223,7 +179,6 @@ export function CheckoutView() {
     const fullAddress = [
       streetAddress.trim(),
       selectedWardName.trim(),
-      selectedDistrict.name,
       selectedProvince.name,
     ]
       .filter(Boolean)
@@ -238,7 +193,6 @@ export function CheckoutView() {
           recipientPhone: recipientPhone.trim(),
           shippingAddress: fullAddress,
           province: ghtkProvince,
-          district: selectedDistrict.name,
           ward: selectedWardName.trim() || undefined,
           transport,
           paymentMethod,
@@ -361,7 +315,7 @@ export function CheckoutView() {
             <div className="space-y-5 lg:col-span-8">
               {submitError && <Alert variant="danger">{submitError}</Alert>}
 
-              {/* Step 1: Recipient & Address */}
+              {/* Step 1: Recipient & 2-level Address */}
               <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
                 <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-white">
@@ -370,7 +324,7 @@ export function CheckoutView() {
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">1. Thông tin nhận hàng</h2>
                     <p className="text-xs text-slate-500">
-                      Chọn chính xác Tỉnh/Thành phố & Quận/Huyện để tính cước GHTK tự động
+                      Chọn Tỉnh/Thành phố và Phường/Xã để tự động tính phí giao hàng GHTK
                     </p>
                   </div>
                 </div>
@@ -405,8 +359,8 @@ export function CheckoutView() {
                     </div>
                   </div>
 
-                  {/* Cascading Selects: Province -> District -> Ward */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {/* 2-Level Cascading Selects: Province -> Ward */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-slate-700">
                         Tỉnh / Thành phố *
@@ -427,49 +381,21 @@ export function CheckoutView() {
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-slate-700">
-                        Quận / Huyện *
+                        Phường / Xã *
                       </label>
                       <select
                         required
-                        value={selectedDistrictCode}
-                        onChange={(e) => setSelectedDistrictCode(Number(e.target.value))}
-                        disabled={availableDistricts.length === 0}
+                        value={selectedWardName}
+                        onChange={(e) => setSelectedWardName(e.target.value)}
+                        disabled={availableWards.length === 0}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white disabled:opacity-60"
                       >
-                        {availableDistricts.map((d) => (
-                          <option key={d.code} value={d.code}>
-                            {d.name}
+                        {availableWards.map((w) => (
+                          <option key={w.code} value={w.name}>
+                            {w.name}
                           </option>
                         ))}
                       </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700">
-                        Phường / Xã
-                      </label>
-                      {wards.length > 0 ? (
-                        <select
-                          value={selectedWardName}
-                          onChange={(e) => setSelectedWardName(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
-                        >
-                          <option value="">-- Chọn Phường/Xã --</option>
-                          {wards.map((w) => (
-                            <option key={w.code} value={w.name}>
-                              {w.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          value={selectedWardName}
-                          onChange={(e) => setSelectedWardName(e.target.value)}
-                          placeholder={loadingWards ? "Đang tải..." : "Nhập phường/xã (tùy chọn)"}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
-                        />
-                      )}
                     </div>
                   </div>
 
@@ -482,7 +408,7 @@ export function CheckoutView() {
                       required
                       value={streetAddress}
                       onChange={(e) => setStreetAddress(e.target.value)}
-                      placeholder="VD: Số 123 Nguyễn Huệ, Tòa nhà Bitexco..."
+                      placeholder="VD: Số 103 Nguyễn Tuân, Tòa nhà..."
                       className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900 focus:bg-white"
                     />
                   </div>
