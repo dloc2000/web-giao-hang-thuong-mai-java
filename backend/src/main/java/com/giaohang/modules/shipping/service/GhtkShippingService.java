@@ -64,59 +64,31 @@ public class GhtkShippingService {
                 ? request.weightGrams()
                 : DEFAULT_WEIGHT_GRAMS;
 
-        UriComponentsBuilder uriBuilder = UriComponentsBuilder
-                .fromUriString(properties.resolvedBaseUrl())
-                .path("/services/shipment/fee")
-                .queryParam("pick_province", pickProvince)
-                .queryParam("pick_district", pickDistrict)
-                .queryParam("province", request.province().trim())
-                .queryParam("district", request.district().trim())
-                .queryParam("weight", weightGrams)
-                .queryParam("transport", transport);
+        GhtkFeeApiResponse apiResponse = callGhtkFeeApi(
+                pickProvince, pickDistrict, pickWard, pickAddress,
+                request.province().trim(), request.district().trim(),
+                request.ward(), request.address(),
+                weightGrams, request.value(), transport, request.deliverOption(), request.tags()
+        );
 
-        if (pickWard != null) {
-            uriBuilder.queryParam("pick_ward", pickWard);
-        }
-        if (pickAddress != null) {
-            uriBuilder.queryParam("pick_address", pickAddress);
-        }
-        if (request.ward() != null && !request.ward().isBlank()) {
-            uriBuilder.queryParam("ward", request.ward().trim());
-        }
-        if (request.address() != null && !request.address().isBlank()) {
-            uriBuilder.queryParam("address", request.address().trim());
-        }
-        if (request.value() != null && request.value().compareTo(BigDecimal.ZERO) > 0) {
-            uriBuilder.queryParam("value", request.value().setScale(0, RoundingMode.HALF_UP).longValue());
-        }
-        if (request.deliverOption() != null && !request.deliverOption().isBlank()) {
-            uriBuilder.queryParam("deliver_option", request.deliverOption().trim());
-        }
-        if (request.tags() != null) {
-            for (Integer tag : request.tags()) {
-                if (tag != null) {
-                    uriBuilder.queryParam("tags[]", tag);
-                }
+        // Nếu GHTK không khớp tên Phường/Xã nội bộ (trả delivery=false dù tỉnh/quận hợp lệ),
+        // tự động gọi lại theo cấp Tỉnh/Thành phố + Quận/Huyện.
+        boolean hasSubLocation = (request.ward() != null && !request.ward().isBlank())
+                || (request.address() != null && !request.address().isBlank());
+        if (hasSubLocation && apiResponse != null && apiResponse.success()
+                && apiResponse.fee() != null && !apiResponse.fee().delivery()) {
+            log.info("GHTK returned delivery=false with ward/address for {}, {}. Retrying at district level.",
+                    request.district(), request.province());
+            GhtkFeeApiResponse districtLevelResponse = callGhtkFeeApi(
+                    pickProvince, pickDistrict, pickWard, pickAddress,
+                    request.province().trim(), request.district().trim(),
+                    null, null,
+                    weightGrams, request.value(), transport, request.deliverOption(), request.tags()
+            );
+            if (districtLevelResponse != null && districtLevelResponse.success()
+                    && districtLevelResponse.fee() != null && districtLevelResponse.fee().delivery()) {
+                apiResponse = districtLevelResponse;
             }
-        }
-
-        URI targetUri = uriBuilder.encode(StandardCharsets.UTF_8).build().toUri();
-
-        GhtkFeeApiResponse apiResponse;
-        try {
-            RestClient.RequestHeadersSpec<?> reqSpec = ghtkRestClient.get()
-                    .uri(targetUri)
-                    .accept(MediaType.APPLICATION_JSON)
-                    .header("Token", properties.token().trim());
-
-            if (properties.clientSource() != null && !properties.clientSource().isBlank()) {
-                reqSpec = reqSpec.header("X-Client-Source", properties.clientSource().trim());
-            }
-
-            apiResponse = reqSpec.retrieve().body(GhtkFeeApiResponse.class);
-        } catch (RestClientException ex) {
-            log.error("Failed to call GHTK fee API: {}", ex.getMessage(), ex);
-            throw new AppException(ErrorCode.SHIPPING_FEE_ERROR, "Lỗi kết nối tới GHTK API: " + ex.getMessage());
         }
 
         if (apiResponse == null || !apiResponse.success() || apiResponse.fee() == null) {
@@ -203,6 +175,75 @@ public class GhtkShippingService {
                 request.pickAddress()
         );
         return calculateFee(enriched);
+    }
+
+    private GhtkFeeApiResponse callGhtkFeeApi(
+            String pickProvince,
+            String pickDistrict,
+            String pickWard,
+            String pickAddress,
+            String province,
+            String district,
+            String ward,
+            String address,
+            int weightGrams,
+            BigDecimal value,
+            String transport,
+            String deliverOption,
+            List<Integer> tags
+    ) {
+        UriComponentsBuilder uriBuilder = UriComponentsBuilder
+                .fromUriString(properties.resolvedBaseUrl())
+                .path("/services/shipment/fee")
+                .queryParam("pick_province", pickProvince)
+                .queryParam("pick_district", pickDistrict)
+                .queryParam("province", province)
+                .queryParam("district", district)
+                .queryParam("weight", weightGrams)
+                .queryParam("transport", transport);
+
+        if (pickWard != null) {
+            uriBuilder.queryParam("pick_ward", pickWard);
+        }
+        if (pickAddress != null) {
+            uriBuilder.queryParam("pick_address", pickAddress);
+        }
+        if (ward != null && !ward.isBlank()) {
+            uriBuilder.queryParam("ward", ward.trim());
+        }
+        if (address != null && !address.isBlank()) {
+            uriBuilder.queryParam("address", address.trim());
+        }
+        if (value != null && value.compareTo(BigDecimal.ZERO) > 0) {
+            uriBuilder.queryParam("value", value.setScale(0, RoundingMode.HALF_UP).longValue());
+        }
+        if (deliverOption != null && !deliverOption.isBlank()) {
+            uriBuilder.queryParam("deliver_option", deliverOption.trim());
+        }
+        if (tags != null) {
+            for (Integer tag : tags) {
+                if (tag != null) {
+                    uriBuilder.queryParam("tags[]", tag);
+                }
+            }
+        }
+
+        URI targetUri = uriBuilder.encode(StandardCharsets.UTF_8).build().toUri();
+        try {
+            RestClient.RequestHeadersSpec<?> reqSpec = ghtkRestClient.get()
+                    .uri(targetUri)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .header("Token", properties.token().trim());
+
+            if (properties.clientSource() != null && !properties.clientSource().isBlank()) {
+                reqSpec = reqSpec.header("X-Client-Source", properties.clientSource().trim());
+            }
+
+            return reqSpec.retrieve().body(GhtkFeeApiResponse.class);
+        } catch (RestClientException ex) {
+            log.error("Failed to call GHTK fee API: {}", ex.getMessage(), ex);
+            throw new AppException(ErrorCode.SHIPPING_FEE_ERROR, "Lỗi kết nối tới GHTK API: " + ex.getMessage());
+        }
     }
 
     private String firstNonBlank(String primary, String secondary, String fallback) {
