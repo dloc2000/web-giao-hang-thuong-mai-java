@@ -3,6 +3,8 @@ package com.giaohang.modules.support.service;
 import com.giaohang.common.dto.PageResponse;
 import com.giaohang.common.exception.AppException;
 import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.modules.notification.event.TicketCreatedEvent;
+import com.giaohang.modules.notification.event.TicketUpdatedEvent;
 import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.repository.OrderRepository;
 import com.giaohang.modules.support.dto.request.CreateTicketRequest;
@@ -15,6 +17,7 @@ import com.giaohang.modules.support.repository.SupportTicketRepository;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,6 +37,7 @@ public class TicketService {
     private final SupportTicketRepository ticketRepository;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public TicketResponse create(String userEmail, CreateTicketRequest request) {
@@ -50,7 +54,17 @@ public class TicketService {
                 .priority(request.priority() != null ? request.priority() : TicketPriority.MEDIUM)
                 .status(TicketStatus.OPEN)
                 .build();
-        return TicketResponse.from(ticketRepository.save(ticket));
+        SupportTicket saved = ticketRepository.save(ticket);
+        eventPublisher.publishEvent(new TicketCreatedEvent(
+                saved.getId(),
+                saved.getTicketCode(),
+                order.getOrderCode(),
+                customer.getFullName(),
+                customer.getEmail(),
+                saved.getSubject(),
+                saved.getPriority().name()
+        ));
+        return TicketResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +94,18 @@ public class TicketService {
         if (request.status() == TicketStatus.RESOLVED && ticket.getResolvedAt() == null) {
             ticket.setResolvedAt(Instant.now());
         }
-        return TicketResponse.from(ticketRepository.save(ticket));
+        SupportTicket saved = ticketRepository.save(ticket);
+        eventPublisher.publishEvent(new TicketUpdatedEvent(
+                saved.getId(),
+                saved.getTicketCode(),
+                saved.getOrder().getOrderCode(),
+                saved.getCustomer().getFullName(),
+                saved.getCustomer().getEmail(),
+                saved.getSubject(),
+                saved.getStatus().name(),
+                saved.getAdminNote()
+        ));
+        return TicketResponse.from(saved);
     }
 
     private User findUserByEmail(String email) {

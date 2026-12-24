@@ -2,6 +2,8 @@ package com.giaohang.modules.support.service;
 
 import com.giaohang.common.exception.AppException;
 import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.modules.notification.event.TicketCreatedEvent;
+import com.giaohang.modules.notification.event.TicketUpdatedEvent;
 import com.giaohang.modules.order.entity.Order;
 import com.giaohang.modules.order.repository.OrderRepository;
 import com.giaohang.modules.support.dto.request.CreateTicketRequest;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +29,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +43,9 @@ class TicketServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private TicketService ticketService;
@@ -63,6 +70,7 @@ class TicketServiceTest {
         assertThat(response.status()).isEqualTo(TicketStatus.OPEN);
         assertThat(response.priority()).isEqualTo(TicketPriority.HIGH);
         assertThat(response.orderCode()).isEqualTo("ORD-20261222-ABCDEF");
+        verify(eventPublisher).publishEvent(any(TicketCreatedEvent.class));
     }
 
     @Test
@@ -110,5 +118,6 @@ class TicketServiceTest {
         assertThat(response.status()).isEqualTo(TicketStatus.RESOLVED);
         assertThat(response.resolvedAt()).isNotNull();
         assertThat(response.adminNote()).isEqualTo("Đã đổi mới cho khách");
+        verify(eventPublisher).publishEvent(any(TicketUpdatedEvent.class));
     }
 }

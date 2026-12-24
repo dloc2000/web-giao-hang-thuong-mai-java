@@ -1,6 +1,8 @@
 package com.giaohang.modules.order.entity;
 
 import com.giaohang.common.entity.BaseEntity;
+import com.giaohang.modules.payment.entity.PaymentMethod;
+import com.giaohang.modules.payment.entity.PaymentStatus;
 import com.giaohang.modules.user.entity.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -42,6 +44,16 @@ public class Order extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private OrderStatus status = OrderStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 20)
+    @Builder.Default
+    private PaymentMethod paymentMethod = PaymentMethod.COD;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    @Builder.Default
+    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
 
     @Column(name = "subtotal_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal subtotalAmount;
