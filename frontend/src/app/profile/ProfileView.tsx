@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -64,8 +64,8 @@ export function ProfileView() {
     setUser(getStoredUser());
     const demoUser = getStoredUser();
     setAddresses([
-      { id: "mock-home", label: "Nhà riêng", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh", isDefault: true },
-      { id: "mock-office", label: "Công ty", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "Tầng 5, 25 Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh", isDefault: false },
+      { id: "mock-home", label: "Nhà riêng", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "Số 103 Nguyễn Tuân, Phường Thanh Xuân, Hà Nội", isDefault: true },
+      { id: "mock-office", label: "Công ty", recipient: demoUser?.fullName ?? "Nguyễn Văn An", phone: demoUser?.phone ?? "0901 234 567", detail: "Số 1 Duy Tân, Phường Dịch Vọng, Hà Nội", isDefault: false },
     ]);
     setReady(true);
   }, []);

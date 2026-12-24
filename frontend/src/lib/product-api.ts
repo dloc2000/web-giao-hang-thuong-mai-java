@@ -145,3 +145,24 @@ export function fetchInventoryMovements(
     { accessToken }
   );
 }
+
+export async function uploadProductImage(
+  file: File,
+  accessToken?: string
+): Promise<ApiResponse<{ url: string; fileName: string }>> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${baseUrl}/uploads/images`, {
+    method: "POST",
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+    body: formData,
+  });
+
+  const payload = (await response.json()) as ApiResponse<{ url: string; fileName: string }>;
+  if (!response.ok || !payload.success) {
+    throw payload;
+  }
+  return payload;
+}
