@@ -3,6 +3,7 @@
 -- Idempotent: có thể chạy lại nhiều lần không bị lỗi trùng slug/sku
 -- ============================================================================
 
+SET client_encoding = 'UTF8';
 BEGIN;
 
 -- 1. INSERT 5 LOẠI SẢN PHẨM (CATEGORIES)
@@ -13,7 +14,10 @@ VALUES
     (gen_random_uuid(), 'Âm thanh & Tai nghe', 'am-thanh-tai-nghe', 'Tai nghe chống ồn ANC, loa Bluetooth di động, micro thu âm chất lượng cao', true, now(), now()),
     (gen_random_uuid(), 'Thời trang & Balo', 'thoi-trang-balo', 'Balo chống nước, áo khoác tối giản, túi đeo chéo và phụ kiện du lịch', true, now(), now()),
     (gen_random_uuid(), 'Gia dụng & Đời sống', 'gia-dung-doi-song', 'Bình giữ nhiệt, đèn bàn chống cận, máy lọc không khí mini và đồ dùng tiện ích', true, now(), now())
-ON CONFLICT (slug) DO NOTHING;
+ON CONFLICT (slug) DO UPDATE SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    updated_at = now();
 
 -- 2. INSERT 30 SẢN PHẨM (6 SẢN PHẨM / DANH MỤC)
 INSERT INTO public.products (
@@ -198,6 +202,15 @@ FROM (
     price, stock_quantity, weight_grams, image_url
 )
 JOIN public.categories c ON c.slug = v.category_slug
-ON CONFLICT (sku) DO NOTHING;
+ON CONFLICT (sku) DO UPDATE SET
+    category_id = EXCLUDED.category_id,
+    name = EXCLUDED.name,
+    brand = EXCLUDED.brand,
+    short_description = EXCLUDED.short_description,
+    description = EXCLUDED.description,
+    price = EXCLUDED.price,
+    weight_grams = EXCLUDED.weight_grams,
+    image_url = EXCLUDED.image_url,
+    updated_at = now();
 
 COMMIT;

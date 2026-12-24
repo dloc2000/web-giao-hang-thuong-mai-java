@@ -322,6 +322,12 @@ export interface OrderResponse {
   recipientPhone: string;
   shippingAddress: string;
   note?: string | null;
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
+  assignedShipperId?: string | null;
+  assignedShipperName?: string | null;
+  assignedShipperPhone?: string | null;
   items: OrderItemResponse[];
   createdAt: string;
   updatedAt: string;

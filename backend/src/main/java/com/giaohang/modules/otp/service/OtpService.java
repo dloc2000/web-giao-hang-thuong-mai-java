@@ -24,6 +24,7 @@ public class OtpService {
     private static final int MAX_ATTEMPTS = 5;
 
     private final OtpRepository otpRepository;
+    private final EmailService emailService;
     private final EmailNotificationService emailNotificationService;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -48,6 +49,7 @@ public class OtpService {
         otpRepository.save(otp);
 
         // Send only after the new OTP record has been persisted in this transaction.
+        emailService.sendOtp(normalizedEmail, code);
         emailNotificationService.sendOtpEmail(normalizedEmail, code);
     }
 

@@ -94,6 +94,9 @@ public class AuthService {
         String email = jwtService.extractUsername(refreshToken);
         User user = userRepository.findByEmail(email.toLowerCase())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_TOKEN));
+        if (!user.isActive()) {
+            throw new AppException(ErrorCode.FORBIDDEN, "Tài khoản đã bị khóa");
+        }
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         return issueTokens(userDetails, user);
     }
