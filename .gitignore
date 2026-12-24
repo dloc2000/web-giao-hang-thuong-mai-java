@@ -3,6 +3,7 @@
 .env.local
 .env.*.local
 backend/secrets/
+backend/uploads/
 *firebase-adminsdk*.json
 
 # Maven / Java

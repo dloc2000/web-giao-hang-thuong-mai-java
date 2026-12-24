@@ -2,7 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, MessageSquarePlus, PackageCheck, QrCode, Store, User } from "lucide-react";
+import {
+  Check,
+  Clock,
+  Eye,
+  MapPin,
+  MessageSquarePlus,
+  Package,
+  PackageCheck,
+  QrCode,
+  Store,
+  Truck,
+  User,
+} from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import {
@@ -11,8 +23,6 @@ import {
   type BadgeVariant,
   Breadcrumb,
   Button,
-  Card,
-  CardContent,
   EmptyState,
   Input,
   Modal,
@@ -36,15 +46,22 @@ import { createPayOsPayment } from "@/lib/payment-api";
 import { createTicket } from "@/lib/support-api";
 import type { OrderResponse, OrderStatus, PaymentResponse, TicketPriority } from "@/types/api";
 
-const STATUS_BADGE: Record<OrderStatus, { variant: BadgeVariant; label: string }> = {
-  PENDING: { variant: "warning", label: "Chờ xử lý" },
-  PROCESSING: { variant: "brand", label: "Đang xử lý" },
-  SHIPPING: { variant: "info", label: "Đang giao" },
-  DELIVERED: { variant: "success", label: "Đã giao" },
-  CANCELLED: { variant: "danger", label: "Đã hủy" },
-  ON_HOLD: { variant: "neutral", label: "Tạm giữ" },
-  RETURNED: { variant: "danger", label: "Hoàn hàng" },
+const STATUS_BADGE: Record<OrderStatus, { variant: BadgeVariant; label: string; step: number }> = {
+  PENDING: { variant: "warning", label: "Chờ xử lý", step: 1 },
+  PROCESSING: { variant: "brand", label: "Đang đóng gói", step: 2 },
+  SHIPPING: { variant: "info", label: "Đang giao hàng", step: 3 },
+  DELIVERED: { variant: "success", label: "Đã giao thành công", step: 4 },
+  CANCELLED: { variant: "danger", label: "Đã hủy", step: 0 },
+  ON_HOLD: { variant: "neutral", label: "Tạm giữ", step: 1 },
+  RETURNED: { variant: "danger", label: "Hoàn hàng", step: 0 },
 };
+
+const DELIVERY_STEPS = [
+  { step: 1, label: "Đặt hàng" },
+  { step: 2, label: "Đóng gói" },
+  { step: 3, label: "Đang giao" },
+  { step: 4, label: "Hoàn tất" },
+];
 
 export function OrdersView() {
   const toast = useToast();
@@ -147,10 +164,10 @@ export function OrdersView() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen bg-[#F8FAFC]">
       <AppHeader onAuthChange={() => setAuthVersion((v) => v + 1)} />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <div className="space-y-2">
           <Breadcrumb
             items={[
@@ -161,9 +178,11 @@ export function OrdersView() {
           />
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-[-0.02em] text-ink">Đơn hàng của tôi</h1>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Theo dõi các đơn hàng đã tạo từ giỏ hàng.
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Đơn hàng & Tiến độ giao hàng
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Theo dõi trạng thái vận chuyển GHTK, thanh toán VietQR và lịch sử mua sắm của bạn.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -191,21 +210,19 @@ export function OrdersView() {
           <EmptyState
             icon={<PackageCheck className="h-5 w-5" aria-hidden="true" />}
             title="Vui lòng đăng nhập"
-            description="Đăng nhập để xem lịch sử đơn hàng của bạn."
+            description="Đăng nhập để theo dõi lịch sử đơn hàng và trạng thái giao hàng."
           />
         ) : loading ? (
-          <Card>
-            <CardContent className="space-y-3">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </CardContent>
-          </Card>
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-44 w-full rounded-2xl" />
+            ))}
+          </div>
         ) : orders.length === 0 ? (
           <EmptyState
             icon={<PackageCheck className="h-5 w-5" aria-hidden="true" />}
             title="Bạn chưa có đơn hàng nào"
-            description="Thêm sản phẩm vào giỏ hàng và tiến hành đặt hàng để theo dõi tại đây."
+            description="Thêm sản phẩm vào giỏ hàng và tiến hành đặt hàng để theo dõi hành trình giao hàng tại đây."
             action={
               <Link href="/">
                 <Button size="sm">Mua sắm ngay</Button>
@@ -214,93 +231,141 @@ export function OrdersView() {
           />
         ) : (
           <>
-            <TableContainer>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Mã đơn</TableHead>
-                    <TableHead>Ngày đặt</TableHead>
-                    <TableHead>Người nhận</TableHead>
-                    <TableHead className="text-right">Số món</TableHead>
-                    <TableHead className="text-right">Tổng tiền</TableHead>
-                    <TableHead>Trạng thái</TableHead>
-                    <TableHead className="text-right">Chi tiết</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orders.map((order) => {
-                    const statusInfo = STATUS_BADGE[order.status];
-                    const itemCount = order.items.reduce((sum, i) => sum + i.quantity, 0);
-                    return (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-semibold text-brand-700 whitespace-nowrap">
+            <div className="space-y-4">
+              {orders.map((order) => {
+                const statusInfo = STATUS_BADGE[order.status];
+                const itemCount = order.items.reduce((sum, i) => sum + i.quantity, 0);
+                const isCancelled = order.status === "CANCELLED" || order.status === "RETURNED";
+
+                return (
+                  <article
+                    key={order.id}
+                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition hover:border-slate-300"
+                  >
+                    {/* Card Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono text-sm font-bold text-slate-900">
                           {order.orderCode}
-                        </TableCell>
-                        <TableCell className="text-xs text-ink-muted whitespace-nowrap">
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                          <Clock className="h-3.5 w-3.5" />
                           {formatDateTimeVI(order.createdAt)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-medium text-ink">{order.recipientName}</div>
-                          <div className="text-xs text-ink-muted">{order.recipientPhone}</div>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{itemCount}</TableCell>
-                        <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
-                          {formatCurrencyVND(order.totalAmount)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant={statusInfo.variant} dot>
-                              {statusInfo.label}
-                            </Badge>
-                            {order.paymentStatus === "PAID" ? (
-                              <Badge variant="success">Đã thanh toán</Badge>
-                            ) : order.paymentMethod === "PAYOS" ? (
-                              <Badge variant="warning">Chờ VietQR</Badge>
-                            ) : (
-                              <Badge variant="neutral">COD</Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            {order.paymentStatus !== "PAID" && order.status === "PENDING" && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                loading={creatingQrOrderId === order.id}
-                                leftIcon={<QrCode className="h-3.5 w-3.5" />}
-                                onClick={() => void handleOpenPayOsQr(order)}
-                              >
-                                Quét QR
-                              </Button>
-                            )}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={statusInfo.variant} dot>
+                          {statusInfo.label}
+                        </Badge>
+                        {order.paymentStatus === "PAID" ? (
+                          <Badge variant="success">Đã thanh toán</Badge>
+                        ) : order.paymentMethod === "PAYOS" ? (
+                          <Badge variant="warning">Chờ VietQR</Badge>
+                        ) : (
+                          <Badge variant="neutral">COD</Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Delivery Progress Stepper */}
+                    {!isCancelled && (
+                      <div className="border-b border-slate-100 px-5 py-3.5">
+                        <div className="grid grid-cols-4 gap-2">
+                          {DELIVERY_STEPS.map((s) => {
+                            const done = statusInfo.step >= s.step;
+                            return (
+                              <div key={s.step} className="flex items-center gap-2">
+                                <span
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                                    done
+                                      ? "bg-emerald-600 text-white"
+                                      : "border border-slate-200 bg-slate-50 text-slate-400"
+                                  }`}
+                                >
+                                  {done ? <Check className="h-3.5 w-3.5" /> : s.step}
+                                </span>
+                                <span
+                                  className={`truncate text-xs font-semibold ${
+                                    done ? "text-slate-900" : "text-slate-400"
+                                  }`}
+                                >
+                                  {s.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Body */}
+                    <div className="grid grid-cols-1 gap-4 px-5 py-4 md:grid-cols-12 md:items-center">
+                      <div className="space-y-1.5 md:col-span-6">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                          <Package className="h-3.5 w-3.5 text-slate-400" />
+                          <span className="truncate">
+                            {order.items[0]?.productName}
+                            {order.items.length > 1 ? ` (+${order.items.length - 1} sản phẩm khác)` : ""}
+                          </span>
+                          <span className="text-slate-400">· {itemCount} món</span>
+                        </div>
+                        <p className="flex items-start gap-2 text-xs text-slate-500">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span>
+                            <strong className="text-slate-700">{order.recipientName}</strong> ({order.recipientPhone}) —{" "}
+                            {order.shippingAddress}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 md:col-span-6 md:justify-end md:border-t-0 md:pt-0">
+                        <div className="text-left md:text-right">
+                          <p className="text-[11px] text-slate-400">
+                            Ship GHTK: {formatCurrencyVND(order.shippingFee)}
+                          </p>
+                          <p className="text-base font-extrabold text-slate-900 tabular-nums">
+                            {formatCurrencyVND(order.totalAmount)}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {order.paymentStatus !== "PAID" && order.status === "PENDING" && (
                             <Button
-                              variant="ghost"
                               size="sm"
-                              leftIcon={<MessageSquarePlus className="h-3.5 w-3.5" />}
-                              onClick={() => {
-                                setTicketOrder(order);
-                                setTicketError(null);
-                              }}
+                              loading={creatingQrOrderId === order.id}
+                              leftIcon={<QrCode className="h-3.5 w-3.5" />}
+                              onClick={() => void handleOpenPayOsQr(order)}
                             >
-                              Khiếu nại
+                              Quét QR
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon={<Eye className="h-3.5 w-3.5" />}
-                              onClick={() => setSelectedOrder(order)}
-                            >
-                              Xem
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Eye className="h-3.5 w-3.5" />}
+                            onClick={() => setSelectedOrder(order)}
+                          >
+                            Chi tiết
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon={<MessageSquarePlus className="h-3.5 w-3.5" />}
+                            onClick={() => {
+                              setTicketOrder(order);
+                              setTicketError(null);
+                            }}
+                          >
+                            Hỗ trợ
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
 
             <Pagination
               page={page}
@@ -312,6 +377,7 @@ export function OrdersView() {
         )}
       </main>
 
+      {/* Order Detail Modal */}
       <Modal
         open={Boolean(selectedOrder)}
         onClose={() => setSelectedOrder(null)}
@@ -325,25 +391,31 @@ export function OrdersView() {
       >
         {selectedOrder && (
           <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-1 gap-3 rounded-sm border border-border bg-surface-muted/50 p-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
               <div>
-                <p className="text-xs text-ink-muted">Người nhận</p>
-                <p className="font-medium text-ink">{selectedOrder.recipientName}</p>
-                <p className="text-xs text-ink-secondary">{selectedOrder.recipientPhone}</p>
+                <p className="text-xs text-slate-500">Người nhận</p>
+                <p className="font-semibold text-slate-900">{selectedOrder.recipientName}</p>
+                <p className="text-xs text-slate-600">{selectedOrder.recipientPhone}</p>
               </div>
               <div>
-                <p className="text-xs text-ink-muted">Trạng thái</p>
-                <div className="mt-1">
+                <p className="text-xs text-slate-500">Vận chuyển & Thanh toán</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
                   <Badge variant={STATUS_BADGE[selectedOrder.status].variant} dot>
                     {STATUS_BADGE[selectedOrder.status].label}
+                  </Badge>
+                  <Badge variant={selectedOrder.paymentStatus === "PAID" ? "success" : "neutral"}>
+                    {selectedOrder.paymentMethod ?? "COD"} · {selectedOrder.paymentStatus ?? "UNPAID"}
                   </Badge>
                 </div>
               </div>
               <div className="sm:col-span-2">
-                <p className="text-xs text-ink-muted">Địa chỉ giao hàng</p>
-                <p className="text-ink">{selectedOrder.shippingAddress}</p>
+                <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Truck className="h-3.5 w-3.5" />
+                  Địa chỉ giao hàng
+                </p>
+                <p className="mt-0.5 text-slate-900">{selectedOrder.shippingAddress}</p>
                 {selectedOrder.note && (
-                  <p className="mt-1 text-xs text-ink-secondary">Ghi chú: {selectedOrder.note}</p>
+                  <p className="mt-1 text-xs text-slate-500">Ghi chú: {selectedOrder.note}</p>
                 )}
               </div>
             </div>
@@ -362,7 +434,7 @@ export function OrdersView() {
                 <TableBody>
                   {selectedOrder.items.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell className="text-xs font-medium text-brand-700">
+                      <TableCell className="font-mono text-xs font-medium text-brand-700">
                         {item.productSku}
                       </TableCell>
                       <TableCell className="font-medium">{item.productName}</TableCell>
@@ -381,17 +453,17 @@ export function OrdersView() {
 
             <div className="flex justify-end">
               <div className="w-full max-w-xs space-y-1.5 text-sm">
-                <div className="flex justify-between text-ink-secondary">
+                <div className="flex justify-between text-slate-600">
                   <span>Tạm tính</span>
                   <span>{formatCurrencyVND(selectedOrder.subtotalAmount)}</span>
                 </div>
-                <div className="flex justify-between text-ink-secondary">
-                  <span>Phí vận chuyển</span>
+                <div className="flex justify-between text-slate-600">
+                  <span>Phí vận chuyển (GHTK)</span>
                   <span>{formatCurrencyVND(selectedOrder.shippingFee)}</span>
                 </div>
-                <div className="flex justify-between border-t border-border pt-1.5 text-base font-bold text-ink">
+                <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-bold text-slate-900">
                   <span>Tổng cộng</span>
-                  <span className="text-brand-700">{formatCurrencyVND(selectedOrder.totalAmount)}</span>
+                  <span>{formatCurrencyVND(selectedOrder.totalAmount)}</span>
                 </div>
               </div>
             </div>
@@ -410,6 +482,7 @@ export function OrdersView() {
         }}
       />
 
+      {/* Ticket / Support Modal */}
       <Modal
         open={Boolean(ticketOrder)}
         onClose={() => setTicketOrder(null)}

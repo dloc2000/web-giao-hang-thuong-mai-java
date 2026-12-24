@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -20,6 +20,7 @@ import {
   Search,
   Star,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -45,6 +46,7 @@ import {
   fetchProducts,
   fetchProductSummary,
   updateProduct,
+  uploadProductImage,
 } from "@/lib/product-api";
 import type {
   CategoryResponse,
@@ -132,6 +134,8 @@ export function ProductsManager() {
   const [editing, setEditing] = useState<ProductResponse | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -325,7 +329,10 @@ export function ProductsManager() {
 
   function addGalleryImage() {
     const url = newImageUrl.trim();
-    if (!url) return;
+    if (!url) {
+      toast.push({ variant: "warning", title: "Vui lòng nhập URL ảnh hoặc chọn ảnh từ máy" });
+      return;
+    }
     setForm((prev) => {
       const nextImages: ProductImageRequest[] = [
         ...prev.images,
@@ -345,6 +352,54 @@ export function ProductsManager() {
     setNewImageUrl("");
   }
 
+  async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    const token = getStoredAccessToken();
+    setUploadingImage(true);
+    setFormError(null);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files)) {
+        const res = await uploadProductImage(file, token);
+        if (res.data?.url) {
+          uploadedUrls.push(res.data.url);
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        setForm((prev) => {
+          const nextImages: ProductImageRequest[] = [...prev.images];
+          for (const url of uploadedUrls) {
+            nextImages.push({
+              imageUrl: url,
+              altText: prev.name || "Ảnh sản phẩm",
+              primary: nextImages.length === 0,
+              sortOrder: nextImages.length,
+            });
+          }
+          const primaryUrl = nextImages.find((img) => img.primary)?.imageUrl ?? uploadedUrls[0];
+          return {
+            ...prev,
+            imageUrl: prev.imageUrl || primaryUrl,
+            images: nextImages,
+          };
+        });
+        toast.push({
+          variant: "success",
+          title: `Đã tải lên ${uploadedUrls.length} hình ảnh`,
+        });
+      }
+    } catch (err) {
+      setFormError(extractApiErrorMessage(err, "Không thể tải hình ảnh lên máy chủ"));
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
   function setPrimaryGalleryImage(index: number) {
     setForm((prev) => {
       const nextImages = prev.images.map((img, i) => ({ ...img, primary: i === index }));
@@ -362,7 +417,8 @@ export function ProductsManager() {
       if (next.length > 0 && !next.some((img) => img.primary)) {
         next[0] = { ...next[0], primary: true };
       }
-      return { ...prev, images: next };
+      const nextPrimary = next.find((img) => img.primary)?.imageUrl ?? "";
+      return { ...prev, imageUrl: nextPrimary, images: next };
     });
   }
 
@@ -1200,16 +1256,39 @@ export function ProductsManager() {
 
               {/* Block 3: Image Gallery */}
               <section className="space-y-3 border-t border-border pt-5">
-                <div className="flex items-center gap-2">
-                  <ImagePlus className="h-4 w-4 text-brand-600" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    3. Hình ảnh sản phẩm
-                  </h3>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ImagePlus className="h-4 w-4 text-brand-600" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      3. Hình ảnh sản phẩm
+                    </h3>
+                  </div>
+
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      multiple
+                      onChange={(e) => void handleFileSelect(e)}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={uploadingImage}
+                      leftIcon={<Upload className="h-3.5 w-3.5" />}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Chọn ảnh từ máy
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex gap-2">
                   <input
-                    type="url"
+                    type="text"
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     onKeyDown={(e) => {
@@ -1218,11 +1297,11 @@ export function ProductsManager() {
                         addGalleryImage();
                       }
                     }}
-                    placeholder="Dán URL hình ảnh (https://...) rồi bấm Thêm"
+                    placeholder="Hoặc dán URL hình ảnh (https://...) rồi bấm Thêm URL"
                     className="flex-1 rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-brand-600 focus:bg-surface"
                   />
                   <Button type="button" variant="outline" size="sm" onClick={addGalleryImage}>
-                    Thêm ảnh
+                    Thêm URL
                   </Button>
                 </div>
 
