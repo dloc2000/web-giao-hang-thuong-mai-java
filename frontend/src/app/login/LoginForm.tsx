@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +14,7 @@ import {
   Truck,
 } from "lucide-react";
 import { Alert, Button, Input } from "@/components/ui";
-import { extractApiErrorMessage, forgotPasswordApi, loginApi, registerApi, resetPasswordApi, saveAuthSession } from "@/lib/auth";
+import { extractApiErrorMessage, loginApi, registerApi, saveAuthSession } from "@/lib/auth";
 
 type AuthMode = "login" | "register";
 
@@ -29,22 +29,10 @@ export default function LoginForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [forgotStep, setForgotStep] = useState<"email" | "reset" | null>(null);
-  const [otpCode, setOtpCode] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [otpSeconds, setOtpSeconds] = useState(300);
-
-  useEffect(() => {
-    if (forgotStep !== "reset" || otpSeconds <= 0) return;
-    const timer = window.setTimeout(() => setOtpSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [forgotStep, otpSeconds]);
-
   function chooseMode(nextMode: AuthMode) {
     setMode(nextMode);
     setError(null);
     setNotice(null);
-    setForgotStep(null);
     setPassword("");
     setConfirmPassword("");
   }
@@ -68,13 +56,11 @@ export default function LoginForm() {
           phone: phone.trim() || undefined,
         });
         if (!response.data) throw new Error("Chưa thể tạo tài khoản. Vui lòng thử lại.");
-        setMode("login");
-        setPassword("");
-        setConfirmPassword("");
-        setNotice("Tạo tài khoản thành công. Đăng nhập để tiếp tục mua sắm.");
+        saveAuthSession(response.data);
+        router.push("/");
       } else {
         const response = await loginApi(email.trim(), password);
-        if (!response.data?.user) throw new Error("Chưa thể tải thông tin tài khoản.");
+        if (!response.data) throw new Error("Chưa thể tải thông tin tài khoản.");
         saveAuthSession(response.data);
         router.push("/");
       }
@@ -85,48 +71,6 @@ export default function LoginForm() {
           mode === "login" ? "Email hoặc mật khẩu không đúng." : "Không thể tạo tài khoản."
         )
       );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleForgotSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setNotice(null);
-    setSubmitting(true);
-    try {
-      if (forgotStep === "email") {
-        await forgotPasswordApi(email.trim());
-        setForgotStep("reset");
-        setOtpSeconds(300);
-        setNotice("Email tồn tại, mã xác minh sẽ được gửi. Mã có hiệu lực trong 5 phút.");
-      } else {
-        await resetPasswordApi(email.trim(), otpCode.trim(), newPassword);
-        setForgotStep(null);
-        setMode("login");
-        setPassword("");
-        setOtpCode("");
-        setNewPassword("");
-        setNotice("Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.");
-      }
-    } catch (requestError) {
-      setError(extractApiErrorMessage(requestError, "Không thể xử lý yêu cầu. Vui lòng thử lại."));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function resendForgotOtp() {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await forgotPasswordApi(email.trim());
-      setOtpCode("");
-      setOtpSeconds(300);
-      setNotice("Mã OTP mới đã được gửi. Mã có hiệu lực trong 5 phút.");
-    } catch (requestError) {
-      setError(extractApiErrorMessage(requestError, "Không thể gửi lại mã OTP."));
     } finally {
       setSubmitting(false);
     }
@@ -161,10 +105,10 @@ export default function LoginForm() {
             Tài khoản GiaoHang.vn
           </div>
           <h1 id="auth-title" className="text-[2rem] font-bold leading-[1.12] tracking-[-0.035em] text-[#17352a] sm:text-[2.5rem]">
-            {forgotStep ? "Đặt lại mật khẩu." : mode === "login" ? "Mừng bạn quay lại." : "Bắt đầu mua sắm."}
+            {mode === "login" ? "Mừng bạn quay lại." : "Bắt đầu mua sắm."}
           </h1>
           <p className="mt-3 max-w-[38ch] text-[15px] leading-6 text-ink-secondary">
-            {forgotStep ? "Nhập email đã đăng ký, mã xác minh và mật khẩu mới để khôi phục tài khoản." : mode === "login"
+            {mode === "login"
               ? "Đăng nhập để xem đơn hàng và tiếp tục hành trình mua sắm."
               : "Tạo tài khoản để lưu thông tin và theo dõi đơn giao của bạn."}
           </p>
@@ -190,22 +134,7 @@ export default function LoginForm() {
             </button>
           </div>
 
-          {forgotStep ? <form className="mt-6 space-y-4" onSubmit={handleForgotSubmit}>
-            {error && <Alert variant="danger" title="Chưa thể đặt lại mật khẩu">{error}</Alert>}
-            {notice && <Alert variant="info" title="Kiểm tra email">{notice}</Alert>}
-            <Input label="Email" name="forgotEmail" type="email" autoComplete="email" required maxLength={150} value={email} onChange={(event) => setEmail(event.target.value)} />
-            {forgotStep === "reset" && <>
-              <Input label="Mã OTP" name="otp" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} value={otpCode} onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
-              <div className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm ${otpSeconds > 0 ? "bg-[#f2f7f3] text-[#365c44]" : "bg-[#fdf1ef] text-danger"}`} role="timer" aria-live="off">
-                <span>{otpSeconds > 0 ? "OTP còn hiệu lực" : "OTP đã hết hạn"}</span>
-                <span className="font-mono font-bold tabular-nums">{String(Math.floor(otpSeconds / 60)).padStart(2, "0")}:{String(otpSeconds % 60).padStart(2, "0")}</span>
-              </div>
-              <Input label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={100} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-            </>}
-            <Button type="submit" size="lg" className="h-12 w-full rounded-lg font-semibold" loading={submitting} disabled={forgotStep === "reset" && otpSeconds === 0}>{forgotStep === "email" ? "Gửi mã OTP" : "Đặt lại mật khẩu"}</Button>
-            {forgotStep === "reset" && otpSeconds === 0 && <button type="button" onClick={resendForgotOtp} disabled={submitting} className="w-full py-2 text-sm font-semibold text-brand-700 disabled:opacity-50">Gửi lại mã OTP</button>}
-            <button type="button" onClick={() => { setForgotStep(null); setError(null); setNotice(null); }} className="w-full py-2 text-sm font-semibold text-brand-700">Quay lại đăng nhập</button>
-          </form> : <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             {error && <Alert variant="danger" title={mode === "login" ? "Đăng nhập chưa thành công" : "Chưa thể tạo tài khoản"}>{error}</Alert>}
             {notice && <Alert variant="info" title="Tài khoản đã sẵn sàng">{notice}</Alert>}
             {mode === "register" && (
@@ -217,18 +146,13 @@ export default function LoginForm() {
             <Input label="Email" name="email" type="email" autoComplete="email" autoCapitalize="none" placeholder="ban@example.com" required maxLength={150} value={email} onChange={(event) => setEmail(event.target.value)} />
             <div>
               <Input label="Mật khẩu" name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Ít nhất 8 ký tự" required minLength={8} maxLength={100} value={password} onChange={(event) => setPassword(event.target.value)} />
-              {mode === "login" && (
-                <button type="button" onClick={() => { setForgotStep("email"); setError(null); setNotice(null); }} className="mt-2 min-h-8 text-xs font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 hover:text-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-                  Quên mật khẩu?
-                </button>
-              )}
             </div>
             {mode === "register" && <Input label="Nhập lại mật khẩu" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu" required minLength={8} maxLength={100} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />}
             <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-lg font-semibold shadow-[0_5px_14px_rgba(15,107,74,0.16)]" loading={submitting}>
               {mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
               <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </Button>
-          </form>}
+          </form>
 
           <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs leading-5 text-ink-muted">
             <Check className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />

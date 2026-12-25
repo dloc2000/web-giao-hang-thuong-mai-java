@@ -21,7 +21,7 @@ import {
 import { AppHeader } from "@/components/layout/AppHeader";
 import { PayOsQrModal } from "@/components/payment/PayOsQrModal";
 import { Alert, Button, EmptyState, Skeleton, useToast } from "@/components/ui";
-import { extractApiErrorMessage, getStoredAccessToken, getStoredUser } from "@/lib/auth";
+import { extractApiErrorMessage, getCurrentUser, getStoredAccessToken } from "@/lib/auth";
 import { fetchCart, notifyCartUpdated } from "@/lib/cart-api";
 import { formatCurrencyVND } from "@/lib/format";
 import { checkoutOrder } from "@/lib/order-api";
@@ -153,7 +153,7 @@ export function CheckoutView() {
     }
 
     setIsLoggedIn(true);
-    const user = getStoredUser();
+    const user = await getCurrentUser();
     if (user) {
       setRecipientName((prev) => prev || user.fullName);
       setRecipientPhone((prev) => prev || user.phone || "");

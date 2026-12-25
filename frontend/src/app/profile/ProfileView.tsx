@@ -8,7 +8,6 @@ import {
   Check,
   ChevronRight,
   CircleAlert,
-  KeyRound,
   Mail,
   MapPin,
   Pencil,
@@ -23,7 +22,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Badge, Input } from "@/components/ui";
-import { extractApiErrorMessage, getStoredUser, updateProfileApi } from "@/lib/auth";
+import { extractApiErrorMessage, getCurrentUser, updateCachedUser, updateProfileApi } from "@/lib/auth";
 import { createMyDeliveryAddress, deleteMyDeliveryAddress, fetchMyDeliveryAddresses, setMyDefaultDeliveryAddress, updateMyDeliveryAddress, type DeliveryAddress } from "@/lib/delivery-address-api";
 import { FALLBACK_PROVINCES_V2, loadVietnamProvincesV2, type ProvinceV2Option } from "@/lib/vietnam-locations";
 import type { UserResponse } from "@/types/api";
@@ -82,7 +81,10 @@ export function ProfileView() {
   }
 
   useEffect(() => {
-    setUser(getStoredUser());
+    void getCurrentUser().then((current) => {
+      setUser(current);
+      if (current) { setFullName(current.fullName); setPhone(current.phone ?? ""); }
+    });
     void loadAddresses();
     void loadVietnamProvincesV2().then((list) => {
       if (list.length === 0) return;
@@ -101,8 +103,7 @@ export function ProfileView() {
     try {
       const response = await updateProfileApi({ fullName: fullName.trim(), phone: phone.trim() || undefined });
       if (!response.data) throw new Error("Không nhận được thông tin hồ sơ mới.");
-      window.localStorage.setItem("giaohang_user", JSON.stringify(response.data));
-      window.dispatchEvent(new Event("giaohang_auth_session_changed"));
+      updateCachedUser(response.data);
       setUser(response.data);
       setEditing(false);
       setFormMessage("Đã cập nhật thông tin hồ sơ.");
@@ -278,11 +279,6 @@ export function ProfileView() {
                   <h2 id="profile-links-title" className="text-base font-semibold tracking-[-0.02em] text-[#153c2a]">Lối tắt tài khoản</h2>
                   <p className="mt-1 text-sm text-ink-muted">Đi nhanh đến mục bạn cần.</p>
                   <nav className="mt-4 space-y-2" aria-label="Lối tắt tài khoản">
-                    <Link href="/profile/security" className="group flex min-h-[58px] items-center gap-3 rounded-xl border border-[#e4ebe6] px-3.5 transition-colors hover:border-[#b9d9c2] hover:bg-[#f5faf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf5ed] text-brand-700"><KeyRound className="h-4 w-4" aria-hidden="true" /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Đổi mật khẩu</span><span className="mt-0.5 block text-xs text-ink-muted">Đổi mật khẩu tài khoản</span></span>
-                      <ChevronRight className="h-4 w-4 text-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                    </Link>
                     <Link href="/orders" className="group flex min-h-[58px] items-center gap-3 rounded-xl border border-[#e4ebe6] px-3.5 transition-colors hover:border-[#b9d9c2] hover:bg-[#f5faf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf5ed] text-brand-700"><PackageCheck className="h-4 w-4" aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Đơn hàng của tôi</span><span className="mt-0.5 block text-xs text-ink-muted">Theo dõi các đơn đã đặt</span></span>

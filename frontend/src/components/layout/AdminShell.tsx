@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Button, Card, CardContent } from "@/components/ui";
-import { getStoredUser } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, getCurrentUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import type { UserResponse } from "@/types/api";
 
@@ -39,7 +39,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [authVersion, setAuthVersion] = useState(0);
 
   useEffect(() => {
-    setUser(getStoredUser());
+    let active = true;
+    const sync = () => { void getCurrentUser().then((current) => { if (active) setUser(current); }); };
+    sync();
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, sync);
+    return () => { active = false; window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, sync); };
   }, [authVersion]);
 
   const isAdmin = user?.role === "ADMIN";

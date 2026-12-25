@@ -89,7 +89,7 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
   }, [menuOpen]);
 
   function handleLogout() {
-    clearAuthSession();
+    void clearAuthSession();
     setUser(null);
     setCartCount(0);
     setMenuOpen(false);
