@@ -109,12 +109,12 @@ class CategoryServiceTest {
     @Test
     void getAll_respectsIncludeInactiveFlag() {
         Category active = Category.builder().name("A").slug("a").active(true).build();
-        when(categoryRepository.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(active));
-        when(categoryRepository.findAllByOrderByNameAsc()).thenReturn(List.of(active));
+        when(categoryRepository.findByActiveTrueOrderByUpdatedAtDescNameAsc()).thenReturn(List.of(active));
+        when(categoryRepository.findAllByOrderByUpdatedAtDescNameAsc()).thenReturn(List.of(active));
 
         assertThat(categoryService.getAll(false)).hasSize(1);
         assertThat(categoryService.getAll(true)).hasSize(1);
-        verify(categoryRepository).findByActiveTrueOrderByNameAsc();
-        verify(categoryRepository).findAllByOrderByNameAsc();
+        verify(categoryRepository).findByActiveTrueOrderByUpdatedAtDescNameAsc();
+        verify(categoryRepository).findAllByOrderByUpdatedAtDescNameAsc();
     }
 }

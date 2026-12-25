@@ -25,8 +25,8 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAll(boolean includeInactive) {
         List<Category> categories = includeInactive
-                ? categoryRepository.findAllByOrderByNameAsc()
-                : categoryRepository.findByActiveTrueOrderByNameAsc();
+                ? categoryRepository.findAllByOrderByUpdatedAtDescNameAsc()
+                : categoryRepository.findByActiveTrueOrderByUpdatedAtDescNameAsc();
         return categories.stream().map(CategoryResponse::from).toList();
     }
 

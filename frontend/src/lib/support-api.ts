@@ -11,9 +11,23 @@ import type {
 import { apiFetch } from "./api";
 
 export function getWebSocketUrl(): string {
+  const explicitWsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  if (explicitWsUrl) {
+    return explicitWsUrl;
+  }
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
-  const base = apiUrl.replace(/\/api\/v1\/?$/, "");
-  return `${base.replace(/^http/, "ws")}/ws`;
+  if (/^https?:\/\//i.test(apiUrl)) {
+    const base = apiUrl.replace(/\/api\/v1\/?$/, "");
+    return `${base.replace(/^http/i, "ws")}/ws`;
+  }
+  if (typeof window !== "undefined") {
+    const isLocalHost =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (isLocalHost) {
+      return "ws://localhost:8080/ws";
+    }
+  }
+  return "ws://localhost:8080/ws";
 }
 
 export function getOrCreateConversation(

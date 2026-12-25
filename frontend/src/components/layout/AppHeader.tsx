@@ -35,8 +35,10 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
   const toast = useToast();
   const [user, setUser] = useState<UserResponse | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  const [cartBumping, setCartBumping] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const bumpTimerRef = useRef<number | null>(null);
 
   const loadCartCount = useCallback(async () => {
     const token = getStoredAccessToken();
@@ -65,9 +67,22 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
   useEffect(() => {
     const handleCartUpdated = () => {
       void loadCartCount();
+      setCartBumping(false);
+      window.requestAnimationFrame(() => {
+        setCartBumping(true);
+        if (bumpTimerRef.current) {
+          window.clearTimeout(bumpTimerRef.current);
+        }
+        bumpTimerRef.current = window.setTimeout(() => setCartBumping(false), 450);
+      });
     };
     window.addEventListener(CART_UPDATED_EVENT, handleCartUpdated);
-    return () => window.removeEventListener(CART_UPDATED_EVENT, handleCartUpdated);
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, handleCartUpdated);
+      if (bumpTimerRef.current) {
+        window.clearTimeout(bumpTimerRef.current);
+      }
+    };
   }, [loadCartCount]);
 
   useEffect(() => {
@@ -126,12 +141,21 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
 
             <Link
               href="/cart"
+              data-cart-target="true"
               aria-label="Giỏ hàng"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-surface text-ink-secondary hover:border-brand-600 hover:text-brand-700 transition-colors"
+              className={`relative inline-flex h-9 w-9 items-center justify-center rounded-sm border bg-surface transition-colors ${
+                cartBumping
+                  ? "border-brand-600 text-brand-700 animate-cart-bump"
+                  : "border-border text-ink-secondary hover:border-brand-600 hover:text-brand-700"
+              }`}
             >
               <ShoppingCart className="h-4 w-4" aria-hidden="true" />
               {cartCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums">
+                <span
+                  className={`absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums transition-transform ${
+                    cartBumping ? "scale-125" : "scale-100"
+                  }`}
+                >
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
