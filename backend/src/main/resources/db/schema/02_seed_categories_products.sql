@@ -1,7 +1,3 @@
--- ============================================================================
--- Seed Data: 5 Categories & 30 Products (PostgreSQL 17)
--- Idempotent: có thể chạy lại nhiều lần không bị lỗi trùng slug/sku
--- ============================================================================
 
 SET client_encoding = 'UTF8';
 BEGIN;
