@@ -1,66 +1,54 @@
 import type { ApiResponse } from "@/types/api";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
+interface RequestOptions extends RequestInit { accessToken?: string; skipRefresh?: boolean }
+const USER_ID_KEY = "giaohang_user_id";
+const SESSION_EVENT = "giaohang_auth_session_changed";
+let refreshInFlight: Promise<boolean> | null = null;
 
-interface RequestOptions extends RequestInit {
-  accessToken?: string;
+function csrfToken(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const item = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("XSRF-TOKEN="));
+  return item ? decodeURIComponent(item.slice("XSRF-TOKEN=".length)) : undefined;
 }
 
-const ACCESS_KEY = "giaohang_access_token";
-const REFRESH_KEY = "giaohang_refresh_token";
-const USER_KEY = "giaohang_user";
-const SESSION_EVENT = "giaohang_auth_session_changed";
-let refreshInFlight: Promise<string | null> | null = null;
-
-async function refreshAccessToken(): Promise<string | null> {
-  if (typeof window === "undefined") return null;
-  const refreshToken = window.localStorage.getItem(REFRESH_KEY);
-  if (!refreshToken) return null;
+async function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    }).then(async (response) => {
-      if (!response.ok) return null;
-      const payload = await response.json();
-      if (!payload.success || !payload.data?.accessToken) return null;
-      const session = payload.data;
-      window.localStorage.setItem(ACCESS_KEY, session.accessToken);
-      window.localStorage.setItem(REFRESH_KEY, session.refreshToken);
-      window.localStorage.setItem(USER_KEY, JSON.stringify(session.user));
-      window.dispatchEvent(new Event(SESSION_EVENT));
-      return session.accessToken as string;
-    }).catch(() => null).finally(() => { refreshInFlight = null; });
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json", ...(csrfToken() ? { "X-XSRF-TOKEN": csrfToken()! } : {}) },
+    }).then((response) => response.ok).catch(() => false).finally(() => { refreshInFlight = null; });
   }
   return refreshInFlight;
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-  const { accessToken, headers, ...rest } = options;
+  const { accessToken: _ignoredToken, skipRefresh = false, headers, ...rest } = options;
+  void _ignoredToken;
+  const request = () => {
+    const csrf = csrfToken();
+    return fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrf && rest.method && !["GET", "HEAD", "OPTIONS"].includes(rest.method.toUpperCase())
+          ? { "X-XSRF-TOKEN": csrf } : {}),
+        ...headers,
+      },
+    });
+  };
 
-  const token = accessToken ?? (typeof window !== "undefined" ? window.localStorage.getItem(ACCESS_KEY) ?? undefined : undefined);
-  const request = (bearer?: string) => fetch(`${API_BASE_URL}${path}`, {
-    ...rest,
-    headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...headers },
-  });
-
-  let response = await request(token);
-  if (response.status === 401 && !path.startsWith("/auth/")) {
-    const refreshedToken = await refreshAccessToken();
-    if (refreshedToken) response = await request(refreshedToken);
+  let response = await request();
+  if (response.status === 401 && !skipRefresh && !path.startsWith("/auth/")) {
+    if (await refreshSession()) response = await request();
     else if (typeof window !== "undefined") {
-      window.localStorage.removeItem(ACCESS_KEY);
-      window.localStorage.removeItem(REFRESH_KEY);
-      window.localStorage.removeItem(USER_KEY);
+      window.localStorage.removeItem(USER_ID_KEY);
+      document.cookie = "XSRF-TOKEN=; Path=/; Max-Age=0; SameSite=Lax";
       window.dispatchEvent(new Event(SESSION_EVENT));
     }
   }
-
   const payload = (await response.json()) as ApiResponse<T>;
-  if (!response.ok || !payload.success) {
-    throw payload;
-  }
-
+  if (!response.ok || !payload.success) throw payload;
   return payload;
 }

@@ -86,7 +86,6 @@ export function AdminSupportConsole() {
 
     const client = new Client({
       brokerURL: getWebSocketUrl(),
-      connectHeaders: { Authorization: `Bearer ${token}` },
       reconnectDelay: 4000,
       onConnect: () => {
         setConnected(true);
