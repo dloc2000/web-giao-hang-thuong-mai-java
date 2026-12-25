@@ -84,6 +84,38 @@ public class NotificationService {
         return notificationRepository.countByUserIdAndReadFalse(user.getId());
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Long> getUnreadSummary(String userEmail) {
+        User user = findUser(userEmail);
+        long total = notificationRepository.countByUserIdAndReadFalse(user.getId());
+        long chat = notificationRepository.countByUserIdAndReadFalseAndTypeIn(
+                user.getId(), List.of(NotificationType.CHAT_MESSAGE));
+        long ticket = notificationRepository.countByUserIdAndReadFalseAndTypeIn(
+                user.getId(), List.of(NotificationType.TICKET_CREATED, NotificationType.TICKET_UPDATED));
+        return Map.of(
+                "unreadCount", total,
+                "chatUnreadCount", chat,
+                "ticketUnreadCount", ticket
+        );
+    }
+
+    @Transactional
+    public int markCategoryAsRead(String userEmail, String category) {
+        if (category == null || category.isBlank()) {
+            return 0;
+        }
+        User user = findUser(userEmail);
+        List<NotificationType> types = switch (category.trim().toUpperCase()) {
+            case "CHAT" -> List.of(NotificationType.CHAT_MESSAGE);
+            case "TICKET" -> List.of(NotificationType.TICKET_CREATED, NotificationType.TICKET_UPDATED);
+            default -> List.of();
+        };
+        if (types.isEmpty()) {
+            return 0;
+        }
+        return notificationRepository.markAsReadByUserIdAndTypes(user.getId(), types, Instant.now());
+    }
+
     @Transactional
     public NotificationResponse markAsRead(String userEmail, UUID notificationId) {
         User user = findUser(userEmail);

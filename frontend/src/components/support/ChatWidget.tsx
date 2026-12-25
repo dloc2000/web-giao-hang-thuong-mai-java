@@ -8,6 +8,12 @@ import { AUTH_SESSION_CHANGED_EVENT, extractApiErrorMessage, getStoredAccessToke
 import { cn } from "@/lib/cn";
 import { formatDateTimeVI } from "@/lib/format";
 import {
+  fetchUnreadNotificationCount,
+  markNotificationsReadByCategory,
+  NOTIFICATIONS_UPDATED_EVENT,
+  notifyNotificationsUpdated,
+} from "@/lib/notification-api";
+import {
   fetchConversationMessages,
   getOrCreateConversation,
   getWebSocketUrl,
@@ -25,15 +31,41 @@ export function ChatWidget() {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
   const clientRef = useRef<Client | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
+  const loadChatUnread = useCallback(async () => {
+    const token = getStoredAccessToken();
+    if (!token) {
+      setChatUnread(0);
+      return;
+    }
+    try {
+      const res = await fetchUnreadNotificationCount(token);
+      setChatUnread(res.data?.chatUnreadCount ?? 0);
+    } catch {
+      // silent
+    }
+  }, []);
+
   useEffect(() => {
-    const syncUser = () => setUser(getStoredUser());
+    const syncUser = () => {
+      setUser(getStoredUser());
+      void loadChatUnread();
+    };
     syncUser();
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
-    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
-  }, [open]);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, loadChatUnread);
+    const timer = window.setInterval(() => {
+      void loadChatUnread();
+    }, 15000);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, loadChatUnread);
+      window.clearInterval(timer);
+    };
+  }, [open, loadChatUnread]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -90,6 +122,15 @@ export function ChatWidget() {
   useEffect(() => {
     if (open && user && user.role !== "ADMIN") {
       void initChat();
+      const token = getStoredAccessToken();
+      if (token) {
+        void markNotificationsReadByCategory("CHAT", token)
+          .then(() => {
+            setChatUnread(0);
+            notifyNotificationsUpdated();
+          })
+          .catch(() => {});
+      }
     }
     return () => {
       if (!open && clientRef.current) {
@@ -236,11 +277,16 @@ export function ChatWidget() {
       ) : (
         <Button
           size="lg"
-          className="h-12 rounded-sm shadow-[var(--shadow-overlay)]"
+          className="relative h-12 rounded-sm shadow-[var(--shadow-overlay)]"
           leftIcon={<MessageCircle className="h-5 w-5" />}
           onClick={() => setOpen(true)}
         >
-          Chat CSKH
+          <span>Chat CSKH</span>
+          {chatUnread > 0 && (
+            <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold text-white tabular-nums shadow-sm">
+              {chatUnread > 99 ? "99+" : chatUnread}
+            </span>
+          )}
         </Button>
       )}
     </div>

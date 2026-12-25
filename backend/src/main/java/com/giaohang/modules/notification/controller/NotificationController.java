@@ -44,7 +44,7 @@ public class NotificationController {
 
     @GetMapping("/unread-count")
     public ApiResponse<Map<String, Long>> getUnreadCount(Authentication authentication) {
-        return ApiResponse.ok(Map.of("unreadCount", notificationService.getUnreadCount(authentication.getName())));
+        return ApiResponse.ok(notificationService.getUnreadSummary(authentication.getName()));
     }
 
     @PatchMapping("/{id}/read")
@@ -59,6 +59,15 @@ public class NotificationController {
     public ApiResponse<Map<String, Integer>> markAllAsRead(Authentication authentication) {
         int updated = notificationService.markAllAsRead(authentication.getName());
         return ApiResponse.ok("Đã đánh dấu tất cả thông báo là đã đọc", Map.of("updated", updated));
+    }
+
+    @PatchMapping("/read-by-category")
+    public ApiResponse<Map<String, Integer>> markCategoryAsRead(
+            @RequestParam String category,
+            Authentication authentication
+    ) {
+        int updated = notificationService.markCategoryAsRead(authentication.getName(), category);
+        return ApiResponse.ok("Đã cập nhật trạng thái đọc theo danh mục", Map.of("updated", updated));
     }
 
     @GetMapping("/preferences")

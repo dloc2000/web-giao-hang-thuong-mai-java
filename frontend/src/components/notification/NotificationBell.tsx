@@ -23,6 +23,8 @@ import {
   fetchUnreadNotificationCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  NOTIFICATIONS_UPDATED_EVENT,
+  notifyNotificationsUpdated,
   registerFcmDeviceToken,
   updateNotificationPreferences,
 } from "@/lib/notification-api";
@@ -136,7 +138,14 @@ export function NotificationBell() {
     const timer = window.setInterval(() => {
       void loadUnread();
     }, 15000);
-    return () => window.clearInterval(timer);
+    const handleSync = () => {
+      void loadUnread();
+    };
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    };
   }, [loadUnread]);
 
   useEffect(() => {
@@ -146,6 +155,7 @@ export function NotificationBell() {
       const body = payload.notification?.body || "";
       toast.push({ variant: "info", title, description: body });
       void loadUnread();
+      notifyNotificationsUpdated();
     }).then((fn) => {
       unsub = fn;
     });
@@ -174,6 +184,7 @@ export function NotificationBell() {
       await markNotificationAsRead(item.id, token);
       setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      notifyNotificationsUpdated();
     } catch {
       // ignore
     } finally {
@@ -188,6 +199,7 @@ export function NotificationBell() {
       await markAllNotificationsAsRead(token);
       setItems((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
+      notifyNotificationsUpdated();
     } catch {
       // ignore
     }

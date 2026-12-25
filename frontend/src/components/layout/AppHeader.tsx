@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   PackageCheck,
   ShoppingCart,
   Store,
@@ -24,6 +25,12 @@ import {
   getStoredUser,
 } from "@/lib/auth";
 import { CART_UPDATED_EVENT, fetchCart } from "@/lib/cart-api";
+import {
+  fetchUnreadNotificationCount,
+  markNotificationsReadByCategory,
+  NOTIFICATIONS_UPDATED_EVENT,
+  notifyNotificationsUpdated,
+} from "@/lib/notification-api";
 import type { UserResponse } from "@/types/api";
 
 interface AppHeaderProps {
@@ -32,13 +39,32 @@ interface AppHeaderProps {
 
 export function AppHeader({ onAuthChange }: AppHeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const toast = useToast();
   const [user, setUser] = useState<UserResponse | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  const [ticketUnread, setTicketUnread] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
   const [cartBumping, setCartBumping] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const bumpTimerRef = useRef<number | null>(null);
+
+  const loadSupportUnread = useCallback(async () => {
+    const token = getStoredAccessToken();
+    if (!token) {
+      setTicketUnread(0);
+      setChatUnread(0);
+      return;
+    }
+    try {
+      const res = await fetchUnreadNotificationCount(token);
+      setTicketUnread(res.data?.ticketUnreadCount ?? 0);
+      setChatUnread(res.data?.chatUnreadCount ?? 0);
+    } catch {
+      // silent
+    }
+  }, []);
 
   const loadCartCount = useCallback(async () => {
     const token = getStoredAccessToken();
@@ -58,11 +84,34 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
     const syncAuthSession = () => {
       setUser(getStoredUser());
       void loadCartCount();
+      void loadSupportUnread();
     };
     syncAuthSession();
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncAuthSession);
-    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncAuthSession);
-  }, [loadCartCount]);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, loadSupportUnread);
+    const timer = window.setInterval(() => {
+      void loadSupportUnread();
+    }, 15000);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncAuthSession);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, loadSupportUnread);
+      window.clearInterval(timer);
+    };
+  }, [loadCartCount, loadSupportUnread]);
+
+  useEffect(() => {
+    if (!user) return;
+    const token = getStoredAccessToken();
+    if (!token) return;
+    if (pathname === "/tickets" || pathname.startsWith("/tickets/")) {
+      void markNotificationsReadByCategory("TICKET", token)
+        .then(() => {
+          setTicketUnread(0);
+          notifyNotificationsUpdated();
+        })
+        .catch(() => {});
+    }
+  }, [pathname, user]);
 
   useEffect(() => {
     const handleCartUpdated = () => {
@@ -134,6 +183,50 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
               <Store className="h-3.5 w-3.5" aria-hidden="true" />
               Cửa hàng
             </Link>
+
+            {user && user.role === "ADMIN" && (
+              <>
+                <Link
+                  href="/admin/support"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-brand-700 transition-colors"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Chat</span>
+                  {chatUnread > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white tabular-nums">
+                      {chatUnread > 99 ? "99+" : chatUnread}
+                    </span>
+                  )}
+                </Link>
+                <Link
+                  href="/admin/tickets"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-brand-700 transition-colors"
+                >
+                  <TicketCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Ticket</span>
+                  {ticketUnread > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white tabular-nums">
+                      {ticketUnread > 99 ? "99+" : ticketUnread}
+                    </span>
+                  )}
+                </Link>
+              </>
+            )}
+
+            {user && user.role !== "ADMIN" && (
+              <Link
+                href="/tickets"
+                className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-brand-700 transition-colors"
+              >
+                <TicketCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Ticket</span>
+                {ticketUnread > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white tabular-nums">
+                    {ticketUnread > 99 ? "99+" : ticketUnread}
+                  </span>
+                )}
+              </Link>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -226,10 +319,17 @@ export function AppHeader({ onAuthChange }: AppHeaderProps) {
                       href="/tickets"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-brand-50 hover:text-brand-800 transition-colors"
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-ink hover:bg-brand-50 hover:text-brand-800 transition-colors"
                     >
-                      <TicketCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                      Ticket hỗ trợ
+                      <span className="flex items-center gap-2">
+                        <TicketCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                        Ticket hỗ trợ
+                      </span>
+                      {ticketUnread > 0 && (
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold text-white tabular-nums">
+                          {ticketUnread > 99 ? "99+" : ticketUnread}
+                        </span>
+                      )}
                     </Link>
 
                     {user.role === "ADMIN" && (
