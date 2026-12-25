@@ -7,6 +7,20 @@ import type {
 } from "@/types/api";
 import { apiFetch } from "./api";
 
+export const NOTIFICATIONS_UPDATED_EVENT = "giaohang:notifications-updated";
+
+export interface NotificationUnreadSummary {
+  unreadCount: number;
+  chatUnreadCount?: number;
+  ticketUnreadCount?: number;
+}
+
+export function notifyNotificationsUpdated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
+  }
+}
+
 export function fetchMyNotifications(
   page = 0,
   size = 15,
@@ -20,10 +34,23 @@ export function fetchMyNotifications(
 
 export function fetchUnreadNotificationCount(
   accessToken?: string
-): Promise<ApiResponse<{ unreadCount: number }>> {
-  return apiFetch<{ unreadCount: number }>("/notifications/unread-count", {
+): Promise<ApiResponse<NotificationUnreadSummary>> {
+  return apiFetch<NotificationUnreadSummary>("/notifications/unread-count", {
     accessToken,
   });
+}
+
+export function markNotificationsReadByCategory(
+  category: "CHAT" | "TICKET",
+  accessToken?: string
+): Promise<ApiResponse<{ updated: number }>> {
+  return apiFetch<{ updated: number }>(
+    `/notifications/read-by-category?category=${encodeURIComponent(category)}`,
+    {
+      method: "PATCH",
+      accessToken,
+    }
+  );
 }
 
 export function markNotificationAsRead(
