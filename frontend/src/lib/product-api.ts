@@ -150,13 +150,17 @@ export async function uploadProductImage(
   file: File,
   accessToken?: string
 ): Promise<ApiResponse<{ url: string; fileName: string }>> {
+  void accessToken;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
   const formData = new FormData();
   formData.append("file", file);
+  const csrfCookie = typeof document === "undefined" ? "" : document.cookie.split(";")
+    .map((part) => part.trim()).find((part) => part.startsWith("XSRF-TOKEN="))?.slice("XSRF-TOKEN=".length) ?? "";
 
   const response = await fetch(`${baseUrl}/uploads/images`, {
     method: "POST",
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+    credentials: "include",
+    headers: csrfCookie ? { "X-XSRF-TOKEN": decodeURIComponent(csrfCookie) } : undefined,
     body: formData,
   });
 

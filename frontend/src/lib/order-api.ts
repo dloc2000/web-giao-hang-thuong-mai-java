@@ -47,6 +47,10 @@ export function updateAdminOrderStatus(orderId: string, status: OrderStatus): Pr
   return apiFetch<OrderResponse>(`/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
 
+export function updateShipperOrderStatus(orderId: string, status: OrderStatus): Promise<ApiResponse<OrderResponse>> {
+  return apiFetch<OrderResponse>(`/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
 export function assignOrderShipper(orderId: string, shipperId: string): Promise<ApiResponse<OrderResponse>> {
   return apiFetch<OrderResponse>(`/orders/${orderId}/shipper`, { method: "PATCH", body: JSON.stringify({ shipperId }) });
 }

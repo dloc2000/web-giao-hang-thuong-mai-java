@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Clock, MapPin, PackageCheck, Truck } from "lucide-react";
+import { Check, Clock, MapPin, PackageCheck, Truck } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Alert, Badge, type BadgeVariant, Breadcrumb, Button, EmptyState, Modal, Pagination, Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from "@/components/ui";
 import { extractApiErrorMessage, getStoredAccessToken } from "@/lib/auth";
 import { formatCurrencyVND, formatDateTimeVI } from "@/lib/format";
-import { fetchShipperOrders } from "@/lib/order-api";
+import { fetchShipperOrders, updateShipperOrderStatus } from "@/lib/order-api";
 import type { OrderResponse, OrderStatus } from "@/types/api";
 
 const STATUS: Record<OrderStatus, { label: string; variant: BadgeVariant }> = {
@@ -25,6 +25,8 @@ export function ShipperOrdersView() {
   const [error, setError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
   const [authVersion, setAuthVersion] = useState(0);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     const token = getStoredAccessToken();
@@ -39,6 +41,22 @@ export function ShipperOrdersView() {
     finally { setLoading(false); }
   }, [page]);
 
+  async function markAsDelivered(order: OrderResponse) {
+    setUpdatingOrderId(order.id);
+    setActionError(null);
+    try {
+      const response = await updateShipperOrderStatus(order.id, "DELIVERED");
+      const updatedOrder = response.data;
+      if (!updatedOrder) throw new Error("Không nhận được dữ liệu đơn hàng sau khi cập nhật.");
+      setOrders((current) => current.map((item) => item.id === order.id ? updatedOrder : item));
+      setSelectedOrder((current) => current?.id === order.id ? updatedOrder : current);
+    } catch (err) {
+      setActionError(extractApiErrorMessage(err, "Không thể xác nhận đơn đã giao."));
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  }
+
   useEffect(() => { void loadOrders(); }, [loadOrders, authVersion]);
 
   return <div className="min-h-screen bg-[#F8FAFC]">
@@ -52,7 +70,7 @@ export function ShipperOrdersView() {
         <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={setPage} />
       </>}
     </main>
-    <Modal open={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} title="Chi tiết đơn giao" size="lg" description={selectedOrder?.orderCode} footer={<Button variant="outline" onClick={() => setSelectedOrder(null)}>Đóng</Button>}>
+    <Modal open={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} title="Chi tiết đơn giao" size="lg" description={actionError ?? selectedOrder?.orderCode} footer={<><Button variant="outline" onClick={() => setSelectedOrder(null)}>Đóng</Button>{selectedOrder?.status === "SHIPPING" && <Button loading={updatingOrderId === selectedOrder.id} disabled={updatingOrderId !== null} rightIcon={<Check className="h-3.5 w-3.5" />} onClick={() => void markAsDelivered(selectedOrder)}>Xác nhận đã giao</Button>}</>}>
       {selectedOrder && <div className="space-y-4"><div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2"><div><p className="text-xs text-slate-500">Người nhận</p><p className="font-semibold">{selectedOrder.recipientName}</p><p className="text-xs text-slate-600">{selectedOrder.recipientPhone}</p></div><div><p className="text-xs text-slate-500">Trạng thái</p><Badge className="mt-1" variant={STATUS[selectedOrder.status].variant} dot>{STATUS[selectedOrder.status].label}</Badge></div><div className="sm:col-span-2"><p className="flex items-center gap-1.5 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />Địa chỉ giao hàng</p><p className="mt-1 text-sm">{selectedOrder.shippingAddress}</p></div></div><h2 className="text-sm font-semibold">Sản phẩm trong đơn</h2><ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">{selectedOrder.items.map((item) => <li key={item.id} className="flex items-start justify-between gap-3 p-3"><span><span className="block text-sm font-medium">{item.productName}</span><span className="text-xs text-slate-500">SKU {item.productSku} · SL {item.quantity}</span></span><span className="whitespace-nowrap text-sm font-semibold">{formatCurrencyVND(item.lineTotal)}</span></li>)}</ul><div className="flex items-center justify-between border-t border-slate-200 pt-3 text-sm"><span className="flex items-center gap-1.5 text-slate-500"><Clock className="h-3.5 w-3.5" />Đặt lúc {formatDateTimeVI(selectedOrder.createdAt)}</span><span className="font-bold">{formatCurrencyVND(selectedOrder.totalAmount)}</span></div></div>}
     </Modal>
   </div>;

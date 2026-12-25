@@ -156,12 +156,6 @@ public class EmailNotificationService {
         return sendPlainText(event.customerEmail(), subject, body);
     }
 
-    public boolean sendOtpEmail(String toEmail, String otp) {
-        String subject = "Xác thực tài khoản";
-        String body = "Mã OTP của bạn là: " + otp;
-        return sendPlainText(toEmail, subject, body);
-    }
-
     public boolean sendPlainText(String toEmail, String subject, String body) {
         if (toEmail == null || toEmail.isBlank()) {
             return false;

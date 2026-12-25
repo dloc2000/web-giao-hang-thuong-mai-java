@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Client } from "@stomp/stompjs";
 import { MessageCircle, Send, X } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
-import { extractApiErrorMessage, getStoredAccessToken, getStoredUser } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, extractApiErrorMessage, getStoredAccessToken, getStoredUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { formatDateTimeVI } from "@/lib/format";
 import {
@@ -29,7 +29,10 @@ export function ChatWidget() {
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setUser(getStoredUser());
+    const syncUser = () => setUser(getStoredUser());
+    syncUser();
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, syncUser);
   }, [open]);
 
   useEffect(() => {
@@ -56,9 +59,6 @@ export function ChatWidget() {
 
       const client = new Client({
         brokerURL: getWebSocketUrl(),
-        connectHeaders: {
-          Authorization: `Bearer ${token}`,
-        },
         reconnectDelay: 4000,
         onConnect: () => {
           setConnected(true);

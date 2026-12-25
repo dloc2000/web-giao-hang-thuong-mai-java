@@ -28,13 +28,7 @@ export interface UserResponse {
   createdAt: string;
 }
 
-export interface AuthResponse {
-  accessToken: string;
-  refreshToken: string;
-  tokenType: string;
-  expiresInMs: number;
-  user: UserResponse;
-}
+export type AuthResponse = UserResponse;
 
 export interface CategoryResponse {
   id: string;
