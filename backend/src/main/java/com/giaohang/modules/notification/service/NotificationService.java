@@ -14,6 +14,9 @@ import com.giaohang.modules.notification.entity.NotificationPreference;
 import com.giaohang.modules.notification.entity.NotificationType;
 import com.giaohang.modules.notification.entity.PushStatus;
 import com.giaohang.modules.notification.entity.UserDeviceToken;
+import com.giaohang.modules.notification.event.ChatMessageSentEvent;
+import com.giaohang.modules.notification.event.TicketCreatedEvent;
+import com.giaohang.modules.notification.event.TicketUpdatedEvent;
 import com.giaohang.modules.notification.repository.NotificationPreferenceRepository;
 import com.giaohang.modules.notification.repository.NotificationRepository;
 import com.giaohang.modules.notification.repository.UserDeviceTokenRepository;
@@ -266,6 +269,124 @@ public class NotificationService {
         }
     }
 
+    @Transactional
+    public void notifyChatMessageSent(ChatMessageSentEvent event) {
+        String preview = (event.preview() != null && !event.preview().isBlank())
+                ? event.preview()
+                : "Bạn có một tin nhắn mới.";
+
+        if (event.senderRole() == Role.ADMIN) {
+            userRepository.findById(event.customerId()).ifPresent(customer -> {
+                if (!customer.getId().equals(event.senderId())) {
+                    dispatchToUser(
+                            customer,
+                            NotificationType.CHAT_MESSAGE,
+                            "CSKH đã phản hồi tin nhắn của bạn",
+                            preview,
+                            "/tickets",
+                            "CHAT_CONVERSATION",
+                            event.conversationId(),
+                            false
+                    );
+                }
+            });
+            return;
+        }
+
+        // Khách hàng nhắn tin -> ưu tiên báo cho Admin đang phụ trách, nếu chưa gán thì báo tất cả Admin active
+        String title = "Tin nhắn mới từ " + (event.senderName() != null ? event.senderName() : "Khách hàng");
+        if (event.assignedAdminId() != null) {
+            userRepository.findById(event.assignedAdminId()).ifPresent(admin -> {
+                if (admin.isActive() && !admin.getId().equals(event.senderId())) {
+                    dispatchToUser(
+                            admin,
+                            NotificationType.CHAT_MESSAGE,
+                            title,
+                            preview,
+                            "/admin/support",
+                            "CHAT_CONVERSATION",
+                            event.conversationId(),
+                            false
+                    );
+                }
+            });
+            return;
+        }
+
+        List<User> admins = userRepository.findAllByRoleAndActiveTrue(Role.ADMIN);
+        for (User admin : admins) {
+            if (!admin.getId().equals(event.senderId())) {
+                dispatchToUser(
+                        admin,
+                        NotificationType.CHAT_MESSAGE,
+                        title,
+                        preview,
+                        "/admin/support",
+                        "CHAT_CONVERSATION",
+                        event.conversationId(),
+                        false
+                );
+            }
+        }
+    }
+
+    @Transactional
+    public void notifyTicketCreated(TicketCreatedEvent event) {
+        // 1. Thông báo xác nhận cho khách hàng
+        userRepository.findByEmail(event.customerEmail().toLowerCase()).ifPresent(customer ->
+                dispatchToUser(
+                        customer,
+                        NotificationType.TICKET_CREATED,
+                        "Đã tiếp nhận yêu cầu hỗ trợ #" + event.ticketCode(),
+                        "Yêu cầu \"" + event.subject() + "\" (đơn " + event.orderCode() + ") đã được gửi tới đội ngũ CSKH.",
+                        "/tickets",
+                        "TICKET",
+                        event.ticketId(),
+                        false
+                )
+        );
+
+        // 2. Thông báo nội bộ cho toàn bộ ADMIN
+        List<User> admins = userRepository.findAllByRoleAndActiveTrue(Role.ADMIN);
+        String adminTitle = "Ticket hỗ trợ mới #" + event.ticketCode() + " (" + event.priority() + ")";
+        String adminBody = "Khách " + event.customerName() + " (đơn " + event.orderCode() + "): " + event.subject();
+        for (User admin : admins) {
+            if (!admin.getEmail().equalsIgnoreCase(event.customerEmail())) {
+                dispatchToUser(
+                        admin,
+                        NotificationType.TICKET_CREATED,
+                        adminTitle,
+                        adminBody,
+                        "/admin/tickets",
+                        "TICKET",
+                        event.ticketId(),
+                        false
+                );
+            }
+        }
+    }
+
+    @Transactional
+    public void notifyTicketUpdated(TicketUpdatedEvent event) {
+        String statusLabel = translateTicketStatus(event.status());
+        String body = (event.adminNote() != null && !event.adminNote().isBlank())
+                ? "Phản hồi từ CSKH: " + event.adminNote()
+                : "Yêu cầu \"" + event.subject() + "\" (đơn " + event.orderCode() + ") đã chuyển sang trạng thái: " + statusLabel + ".";
+
+        userRepository.findByEmail(event.customerEmail().toLowerCase()).ifPresent(customer ->
+                dispatchToUser(
+                        customer,
+                        NotificationType.TICKET_UPDATED,
+                        "Cập nhật ticket #" + event.ticketCode() + " · " + statusLabel,
+                        body,
+                        "/tickets",
+                        "TICKET",
+                        event.ticketId(),
+                        false
+                )
+        );
+    }
+
     private void dispatchToUser(
             User user,
             NotificationType type,
@@ -337,7 +458,8 @@ public class NotificationService {
             case ORDER_CREATED, ORDER_STATUS_CHANGED -> pref.isOrderUpdatesEnabled();
             case PAYMENT_SUCCEEDED -> pref.isPaymentUpdatesEnabled();
             case PROMOTION -> pref.isPromotionEnabled();
-            case INTERNAL_ORDER_ALERT, INTERNAL_SHIPMENT_ASSIGNED, INTERNAL_BROADCAST, SYSTEM -> true;
+            case CHAT_MESSAGE, TICKET_CREATED, TICKET_UPDATED,
+                 INTERNAL_ORDER_ALERT, INTERNAL_SHIPMENT_ASSIGNED, INTERNAL_BROADCAST, SYSTEM -> true;
         };
     }
 
@@ -360,6 +482,17 @@ public class NotificationService {
             case CANCELLED -> "Đã hủy";
             case ON_HOLD -> "Tạm giữ";
             case RETURNED -> "Hoàn hàng";
+        };
+    }
+
+    private String translateTicketStatus(String status) {
+        if (status == null) return "Đang xử lý";
+        return switch (status.toUpperCase()) {
+            case "OPEN" -> "Mới mở";
+            case "IN_PROGRESS" -> "Đang xử lý";
+            case "RESOLVED" -> "Đã giải quyết";
+            case "CLOSED" -> "Đã đóng";
+            default -> status;
         };
     }
 }
