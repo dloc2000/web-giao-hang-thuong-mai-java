@@ -3,6 +3,7 @@ package com.giaohang.modules.support.service;
 import com.giaohang.common.dto.PageResponse;
 import com.giaohang.common.exception.AppException;
 import com.giaohang.common.exception.ErrorCode;
+import com.giaohang.modules.notification.event.ChatMessageSentEvent;
 import com.giaohang.modules.support.dto.response.ChatMessageResponse;
 import com.giaohang.modules.support.dto.response.ConversationResponse;
 import com.giaohang.modules.support.entity.ChatConversation;
@@ -14,6 +15,7 @@ import com.giaohang.modules.user.entity.Role;
 import com.giaohang.modules.user.entity.User;
 import com.giaohang.modules.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -34,6 +36,7 @@ public class ChatService {
     private final ChatMessageRepository messageRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ConversationResponse getOrCreateOpenConversation(String userEmail) {
@@ -104,6 +107,17 @@ public class ChatService {
         ChatMessageResponse response = ChatMessageResponse.from(saved);
         messagingTemplate.convertAndSend("/topic/conversations/" + conversationId, response);
         messagingTemplate.convertAndSend("/topic/admin/conversations", ConversationResponse.from(updatedConversation));
+
+        eventPublisher.publishEvent(new ChatMessageSentEvent(
+                updatedConversation.getId(),
+                saved.getId(),
+                sender.getId(),
+                sender.getFullName(),
+                sender.getRole(),
+                updatedConversation.getCustomer().getId(),
+                updatedConversation.getAssignedAdmin() != null ? updatedConversation.getAssignedAdmin().getId() : null,
+                updatedConversation.getLastMessagePreview()
+        ));
         return response;
     }
 

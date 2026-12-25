@@ -6,7 +6,9 @@ import {
   Bell,
   BellRing,
   CheckCheck,
+  LifeBuoy,
   Mail,
+  MessageSquare,
   Settings,
   Smartphone,
   X,
@@ -324,6 +326,16 @@ export function NotificationBell() {
                     <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">{item.body}</p>
                     <div className="mt-1.5 flex items-center gap-2 text-[10px] text-ink-muted">
                       <span>{formatDateTimeVI(item.createdAt)}</span>
+                      {item.type === "CHAT_MESSAGE" && (
+                        <span className="inline-flex items-center gap-0.5 text-sky-700 font-medium">
+                          <MessageSquare className="h-2.5 w-2.5" /> Tin nhắn
+                        </span>
+                      )}
+                      {(item.type === "TICKET_CREATED" || item.type === "TICKET_UPDATED") && (
+                        <span className="inline-flex items-center gap-0.5 text-amber-700 font-medium">
+                          <LifeBuoy className="h-2.5 w-2.5" /> Ticket
+                        </span>
+                      )}
                       {item.emailSent && (
                         <span className="inline-flex items-center gap-0.5 text-emerald-700">
                           <Mail className="h-2.5 w-2.5" /> Email
